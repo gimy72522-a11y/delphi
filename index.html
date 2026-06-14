@@ -1,0 +1,3718 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PROJECT : 델파이의 망령</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Noto+Sans+KR:wght@300;400;700&family=VT323&display=swap');
+
+  :root {
+    --green: #00ff88;
+    --green-dim: #00aa55;
+    --green-dark: #003322;
+    --red: #ff3355;
+    --amber: #ffaa00;
+    --blue: #00aaff;    --bg: #050e08;
+    --panel: #080f0b;
+    --border: #0a2b1a;
+    --text: #b0ffcc;
+    --text-dim: #3a8855;
+    --scanline: rgba(0,0,0,0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* CRT scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      var(--scanline) 2px,
+      var(--scanline) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* CRT vignette */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.7) 100%);
+    pointer-events: none;
+    z-index: 9998;
+  }
+
+  /* ── OS DESKTOP ── */
+  #desktop {
+    width: 100vw;
+    height: 100vh;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* TASKBAR */
+  #taskbar {
+    height: 32px;
+    background: #030a05;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 20px;
+    flex-shrink: 0;
+    z-index: 100;
+  }
+
+  .taskbar-logo {
+    font-family: 'VT323', monospace;
+    font-size: 18px;
+    color: var(--green);
+    letter-spacing: 2px;
+    text-shadow: 0 0 10px var(--green);
+  }
+
+  .taskbar-sep { color: var(--text-dim); }
+
+  #clock {
+    margin-left: auto;
+    font-size: 13px;
+    color: var(--green-dim);
+    letter-spacing: 1px;
+  }
+
+  #timer-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  #timer-bar .label { color: var(--red); }
+
+  #timer-display {
+    font-family: 'VT323', monospace;
+    font-size: 22px;
+    color: var(--red);
+    text-shadow: 0 0 8px var(--red);
+    letter-spacing: 2px;
+  }
+
+  /* DESKTOP AREA */
+  #desktop-area {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* WALLPAPER */
+  #wallpaper {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.08;
+    pointer-events: none;
+  }
+
+  .wallpaper-text {
+    font-family: 'VT323', monospace;
+    font-size: 180px;
+    color: var(--green);
+    letter-spacing: 20px;
+    text-align: center;
+    line-height: 1;
+  }
+
+  /* DESKTOP ICONS */
+  .desktop-icon {
+    position: absolute;
+    width: 80px;
+    text-align: center;
+    cursor: pointer;
+    padding: 6px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    transition: all 0.15s;
+    user-select: none;
+  }
+
+  .desktop-icon:hover {
+    border-color: var(--green-dim);
+    background: rgba(0,255,136,0.05);
+  }
+
+  .desktop-icon.selected {
+    border-color: var(--green);
+    background: rgba(0,255,136,0.12);
+  }
+
+  .icon-img {
+    font-size: 32px;
+    margin-bottom: 4px;
+    filter: drop-shadow(0 0 6px var(--green));
+  }
+
+  .icon-label {
+    font-size: 11px;
+    color: var(--text);
+    word-break: keep-all;
+    line-height: 1.3;
+  }
+
+  /* WINDOWS */
+  .window {
+    position: absolute;
+    background: var(--panel);
+    border: 1px solid var(--green-dim);
+    box-shadow: 0 0 20px rgba(0,255,136,0.1), inset 0 0 40px rgba(0,0,0,0.5);
+    border-radius: 2px;
+    display: flex;
+    flex-direction: column;
+    min-width: 300px;
+    z-index: 10;
+  }
+
+  .window.active {
+    border-color: var(--green);
+    box-shadow: 0 0 30px rgba(0,255,136,0.2), 0 0 60px rgba(0,255,136,0.05);
+    z-index: 20;
+  }
+
+  .window-title {
+    background: #030a05;
+    border-bottom: 1px solid var(--border);
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: move;
+    user-select: none;
+    flex-shrink: 0;
+  }
+
+  .title-dots { display: flex; gap: 5px; }
+
+  .title-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+
+  .dot-close { background: var(--red); box-shadow: 0 0 4px var(--red); }
+  .dot-min { background: var(--amber); box-shadow: 0 0 4px var(--amber); }
+  .dot-max { background: var(--green); box-shadow: 0 0 4px var(--green); }
+
+  .title-text {
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+    flex: 1;
+    text-align: center;
+  }
+
+  .window-content {
+    padding: 12px;
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  /* ── MAIL WINDOW ── */
+  #mail-window { width: 520px; top: 60px; left: 40px; }
+
+  .mail-toolbar {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 10px;
+    align-items: center;
+  }
+
+  .mail-search {
+    flex: 1;
+    background: var(--green-dark);
+    border: 1px solid var(--green-dim);
+    color: var(--green);
+    padding: 5px 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    outline: none;
+  }
+
+  .mail-search:focus { border-color: var(--green); }
+
+  .btn {
+    background: transparent;
+    border: 1px solid var(--green-dim);
+    color: var(--green);
+    padding: 5px 12px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.15s;
+  }
+
+  .btn:hover {
+    background: rgba(0,255,136,0.1);
+    border-color: var(--green);
+  }
+
+  .btn.red { border-color: #ff3355aa; color: var(--red); }
+  .btn.red:hover { background: rgba(255,51,85,0.1); border-color: var(--red); }
+
+  .mail-list { border: 1px solid var(--border); }
+
+  .mail-item {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.1s;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+
+  .mail-item:hover { background: rgba(0,255,136,0.04); }
+  .mail-item.selected { background: rgba(0,255,136,0.08); border-left: 2px solid var(--green); }
+
+  .mail-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    margin-top: 4px;
+    flex-shrink: 0;
+    box-shadow: 0 0 4px var(--green);
+  }
+
+  .mail-dot.read { background: var(--text-dim); box-shadow: none; }
+
+  .mail-info { flex: 1; min-width: 0; }
+  .mail-from { font-size: 12px; color: var(--green); margin-bottom: 2px; }
+  .mail-subject { font-size: 11px; color: var(--text-dim); }
+  .mail-date { font-size: 10px; color: #2a5533; flex-shrink: 0; }
+
+  .mail-body {
+    margin-top: 10px;
+    padding: 10px;
+    background: var(--green-dark);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--text);
+    white-space: pre-wrap;
+    display: none;
+  }
+
+  .mail-body.visible { display: block; }
+
+  .highlight { color: var(--amber); text-decoration: underline; cursor: help; }
+
+  /* ── SECURITY ALERT WINDOW ── */
+  #alert-window {
+    width: 420px;
+    top: 80px;
+    right: 40px;
+    border-color: var(--red);
+    box-shadow: 0 0 30px rgba(255,51,85,0.25);
+    animation: alertPulse 2s ease-in-out infinite;
+    z-index: 50;
+  }
+
+  @keyframes alertPulse {
+    0%, 100% { box-shadow: 0 0 20px rgba(255,51,85,0.2); }
+    50% { box-shadow: 0 0 40px rgba(255,51,85,0.4); }
+  }
+
+  #alert-window .window-title {
+    background: rgba(255,51,85,0.15);
+    border-bottom-color: rgba(255,51,85,0.3);
+  }
+
+  #alert-window .title-text { color: var(--red); }
+
+  .alert-header {
+    text-align: center;
+    padding: 12px 0 8px;
+    border-bottom: 1px solid rgba(255,51,85,0.2);
+    margin-bottom: 12px;
+  }
+
+  .alert-icon { font-size: 36px; margin-bottom: 6px; }
+
+  .alert-title {
+    font-family: 'VT323', monospace;
+    font-size: 24px;
+    color: var(--red);
+    text-shadow: 0 0 10px var(--red);
+    letter-spacing: 3px;
+  }
+
+  .alert-sub { font-size: 11px; color: #ff335588; margin-top: 4px; }
+
+  .alert-status {
+    background: rgba(255,51,85,0.05);
+    border: 1px solid rgba(255,51,85,0.2);
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    font-size: 11px;
+  }
+
+  .status-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+
+  .status-label { color: #ff335566; }
+  .status-val { color: var(--red); }
+  .status-val.ok { color: var(--green); }
+  .status-val.warn { color: var(--amber); }
+
+  .pw-section { margin-top: 12px; }
+
+  .pw-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+
+  .pw-row {
+    display: flex;
+    gap: 6px;
+  }
+
+  #pw-input {
+    flex: 1;
+    background: var(--green-dark);
+    border: 1px solid var(--green-dim);
+    color: var(--green);
+    padding: 8px 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 14px;
+    outline: none;
+    letter-spacing: 2px;
+  }
+
+  #pw-input:focus { border-color: var(--green); box-shadow: 0 0 8px rgba(0,255,136,0.2); }
+  #pw-input.error { border-color: var(--red); animation: shake 0.3s; }
+  #pw-input.success { border-color: var(--green); background: rgba(0,255,136,0.1); }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+
+  .pw-attempts {
+    font-size: 10px;
+    color: var(--red);
+    margin-top: 5px;
+    height: 14px;
+  }
+
+  /* CURSOR CHAOS */
+  #chaos-cursor {
+    position: fixed;
+    width: 12px; height: 12px;
+    background: var(--red);
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 9997;
+    box-shadow: 0 0 8px var(--red);
+    display: none;
+    transition: transform 0.1s;
+  }
+
+  /* GLITCH OVERLAY */
+  #glitch-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9996;
+    pointer-events: none;
+    display: none;
+  }
+
+  .glitch-line {
+    position: absolute;
+    height: 2px;
+    background: var(--red);
+    opacity: 0.6;
+    animation: glitchMove 0.1s linear forwards;
+  }
+
+  @keyframes glitchMove {
+    from { transform: scaleX(0); opacity: 0.8; }
+    to { transform: scaleX(1); opacity: 0; }
+  }
+
+  /* NOTIFICATION */
+  #notifications {
+    position: fixed;
+    top: 40px;
+    right: 0;
+    width: 300px;
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    pointer-events: none;
+  }
+
+  .notif {
+    background: var(--panel);
+    border-left: 3px solid var(--green);
+    padding: 10px 12px;
+    font-size: 11px;
+    animation: slideIn 0.3s ease;
+    box-shadow: -4px 0 20px rgba(0,255,136,0.1);
+    pointer-events: all;
+    line-height: 1.5;
+  }
+
+  .notif.red { border-color: var(--red); }
+  .notif.amber { border-color: var(--amber); color: var(--amber); }
+
+  @keyframes slideIn {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+
+  /* SUCCESS SCREEN */
+  #success-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,5,2,0.92);
+    z-index: 1000;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  #success-overlay.show { display: flex; }
+
+  .success-box {
+    border: 1px solid var(--green);
+    padding: 48px 60px;
+    max-width: 540px;
+    box-shadow: 0 0 60px rgba(0,255,136,0.2);
+    animation: fadeInUp 0.5s ease;
+  }
+
+  @keyframes fadeInUp {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  .success-icon { font-size: 48px; margin-bottom: 16px; }
+
+  .success-title {
+    font-family: 'VT323', monospace;
+    font-size: 36px;
+    color: var(--green);
+    text-shadow: 0 0 20px var(--green);
+    letter-spacing: 4px;
+    margin-bottom: 12px;
+  }
+
+  .success-msg { font-size: 12px; color: var(--text-dim); line-height: 1.7; margin-bottom: 24px; }
+
+  .voice-log {
+    background: var(--green-dark);
+    border: 1px solid var(--green-dim);
+    padding: 12px;
+    text-align: left;
+    margin: 16px 0;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+
+  .voice-log .speaker { color: var(--amber); margin-bottom: 4px; }
+  .voice-log .line { color: var(--green); font-style: italic; }
+
+  .reward-tag {
+    display: inline-block;
+    border: 1px solid var(--green-dim);
+    color: var(--green);
+    padding: 2px 8px;
+    font-size: 11px;
+    margin: 3px;
+  }
+
+  .timer-remain {
+    font-family: 'VT323', monospace;
+    font-size: 18px;
+    color: var(--amber);
+    margin-top: 10px;
+  }
+
+  /* AUDIO LOG WINDOW */
+  #audio-window {
+    width: 360px;
+    bottom: 50px;
+    left: 40px;
+    display: none;
+  }
+
+  .audio-log-list { display: flex; flex-direction: column; gap: 6px; }
+
+  .audio-item {
+    background: var(--green-dark);
+    border: 1px solid var(--border);
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+
+  .audio-item:hover { border-color: var(--green-dim); }
+  .audio-item.locked { opacity: 0.4; cursor: not-allowed; }
+  .audio-item.unlocked { border-color: var(--green-dim); }
+  .audio-item.playing { border-color: var(--green); animation: audioPulse 1s ease-in-out infinite; }
+
+  @keyframes audioPulse {
+    0%, 100% { background: var(--green-dark); }
+    50% { background: rgba(0,255,136,0.1); }
+  }
+
+  .audio-icon { font-size: 16px; flex-shrink: 0; }
+  .audio-info { flex: 1; min-width: 0; }
+  .audio-name { font-size: 11px; color: var(--green); }
+  .audio-status { font-size: 10px; color: var(--text-dim); }
+
+  .typewriter-text {
+    display: inline-block;
+    overflow: hidden;
+    white-space: pre-wrap;
+  }
+
+  /* 메일 목록 스크롤바 항상 표시 */
+  #msearch-list-sunjin::-webkit-scrollbar,
+  #msearch-list-misun::-webkit-scrollbar,
+  #msearch-list-boram::-webkit-scrollbar,
+  #msearch-list-base::-webkit-scrollbar { width: 6px; }
+  #msearch-list-sunjin::-webkit-scrollbar-track,
+  #msearch-list-misun::-webkit-scrollbar-track,
+  #msearch-list-boram::-webkit-scrollbar-track,
+  #msearch-list-base::-webkit-scrollbar-track { background: var(--bg); border-radius: 3px; }
+  #msearch-list-sunjin::-webkit-scrollbar-thumb,
+  #msearch-list-misun::-webkit-scrollbar-thumb,
+  #msearch-list-boram::-webkit-scrollbar-thumb,
+  #msearch-list-base::-webkit-scrollbar-thumb {
+    background: var(--green-dim); border-radius: 3px;
+    box-shadow: 0 0 4px var(--green-dim);
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--green-dark); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--green-dim); }
+
+  /* PROGRESS BAR */
+  .progress-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .progress-label { font-size: 10px; color: var(--text-dim); flex-shrink: 0; }
+
+  .progress-track {
+    flex: 1;
+    height: 4px;
+    background: var(--border);
+    position: relative;
+  }
+
+  .progress-fill {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    transition: width 0.4s ease;
+  }
+
+  /* BOOT SCREEN */
+  #boot-screen {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    z-index: 2000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+  }
+
+  .boot-logo {
+    font-family: 'VT323', monospace;
+    font-size: 64px;
+    color: var(--green);
+    text-shadow: 0 0 30px var(--green);
+    letter-spacing: 8px;
+    animation: flicker 3s ease-in-out forwards;
+  }
+
+  @keyframes flicker {
+    0% { opacity: 0; }
+    10% { opacity: 1; }
+    12% { opacity: 0.3; }
+    14% { opacity: 1; }
+    60% { opacity: 1; }
+    100% { opacity: 1; }
+  }
+
+  .boot-line {
+    font-size: 12px;
+    color: var(--text-dim);
+    opacity: 0;
+    animation: fadeIn 0.5s ease forwards;
+    letter-spacing: 1px;
+  }
+
+  @keyframes fadeIn { to { opacity: 1; } }
+
+  .boot-cursor {
+    display: inline-block;
+    width: 8px; height: 14px;
+    background: var(--green);
+    animation: blink 1s step-end infinite;
+    vertical-align: middle;
+  }
+
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* INTRO MAIL POPUP */
+  #intro-popup {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,5,2,0.85);
+    z-index: 1500;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #intro-popup.show { display: flex; }
+
+  .intro-box {
+    width: 480px;
+    background: var(--panel);
+    border: 1px solid var(--green-dim);
+    padding: 24px;
+    box-shadow: 0 0 40px rgba(0,255,136,0.15);
+    animation: fadeInUp 0.4s ease;
+  }
+
+  .intro-from {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .intro-body {
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--text);
+    white-space: pre-line;
+    min-height: 80px;
+  }
+
+  .folder-icon-desktop {
+    position: absolute;
+    top: 80px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  /* STEP TRACKER */
+  #step-tracker {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 10px 14px;
+    font-size: 10px;
+    z-index: 100;
+    width: 220px;
+  }
+
+  .step-title {
+    color: var(--text-dim);
+    margin-bottom: 8px;
+    letter-spacing: 1px;
+    font-size: 10px;
+  }
+
+  .step-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+    color: #2a5533;
+    transition: color 0.3s;
+  }
+
+  .step-item.active { color: var(--amber); }
+  .step-item.done { color: var(--green); }
+
+  .step-check {
+    width: 12px; height: 12px;
+    border: 1px solid currentColor;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 8px;
+  }
+
+  .mq-badge {
+    position: absolute;
+    top: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255,170,0,0.1);
+    border: 1px solid var(--amber);
+    color: var(--amber);
+    padding: 4px 16px;
+    font-size: 11px;
+    letter-spacing: 2px;
+    z-index: 50;
+  }
+</style>
+</head>
+<body>
+
+<!-- BOOT SCREEN -->
+<div id="boot-screen">
+  <div class="boot-logo">DELPHI OS</div>
+  <div class="boot-line" style="animation-delay:0.8s">▶ SYSTEM INITIALIZE... OK</div>
+  <div class="boot-line" style="animation-delay:1.2s">▶ LOADING GHOST_SERVER v2.1... OK</div>
+  <div class="boot-line" style="animation-delay:1.6s">▶ TIMER MODULE ACTIVE</div>
+  <div class="boot-line" style="animation-delay:2.0s">▶ WARNING: UNAUTHORIZED ACCESS DETECTED</div>
+  <div class="boot-line" style="animation-delay:2.5s; color: var(--red)">▶ ISOLATION PROTOCOL STANDBY...</div>
+  <div class="boot-line" style="animation-delay:3.0s">▶ <span class="boot-cursor"></span></div>
+</div>
+
+<!-- PROLOGUE OVERLAY -->
+<div id="prologue-overlay" style="display:none; position:fixed; inset:0; background:var(--bg);
+  z-index:1600; flex-direction:column; align-items:center; justify-content:center;">
+
+  <!-- STEP 1: 뉴스 속보 -->
+  <div id="pro-news" style="display:none; width:680px; flex-direction:column; gap:0;">
+    <div style="background:#cc0000; padding:6px 16px; display:flex; align-items:center; gap:12px;">
+      <span style="font-family:'VT323',monospace; font-size:22px; color:#fff; letter-spacing:3px;">KBC 뉴스</span>
+      <span style="font-size:10px; color:#ffcccc; letter-spacing:2px;">BREAKING NEWS</span>
+      <span style="margin-left:auto; font-size:11px; color:#ffaaaa; font-family:'Share Tech Mono',monospace;">2024.11.29  03:14</span>
+    </div>
+    <div style="background:#111; padding:28px 32px; border:1px solid #222;">
+      <div style="font-family:'VT323',monospace; font-size:28px; color:#fff; letter-spacing:2px; margin-bottom:16px; line-height:1.3;" id="news-headline"></div>
+      <div style="font-size:12px; color:#bbb; line-height:2.0; font-family:'Noto Sans KR',sans-serif;" id="news-body"></div>
+    </div>
+    <div style="background:#0d0d0d; padding:8px 0; overflow:hidden; border-top:2px solid #cc0000;">
+      <div style="white-space:nowrap; font-size:11px; color:#fff; font-family:'Share Tech Mono',monospace;
+        letter-spacing:1px; animation:tickerRoll 16s linear infinite;">
+        &nbsp;&nbsp;&nbsp;[속보] IT 스타트업 개발자 김예림 씨 사망 — 타살 의혹 수사 착수
+        &nbsp;&nbsp;&nbsp;▶&nbsp;&nbsp;&nbsp;AI 프로그램 '델파이' 기술 탈취 의혹 불거져
+        &nbsp;&nbsp;&nbsp;▶&nbsp;&nbsp;&nbsp;경찰, 관련 인물 2명 참고인 조사 예정
+        &nbsp;&nbsp;&nbsp;▶&nbsp;&nbsp;&nbsp;
+      </div>
+    </div>
+    <div style="text-align:right; margin-top:16px;">
+      <button class="btn" id="news-next-btn" style="display:none; padding:8px 20px;"
+        onclick="showProStep2()">다음 ▶</button>
+    </div>
+  </div>
+
+  <!-- STEP 2: 예림 메일 -->
+  <div id="pro-mail" style="display:none; width:560px;">
+    <div class="intro-box" style="border-color:var(--green-dim);">
+      <div class="intro-from" style="margin-bottom:12px;">
+        <span style="color:var(--amber)">수신:</span> misun@sec.local &nbsp;|&nbsp;
+        <span style="color:var(--amber)">발신:</span> yrim_final@deleted.sys &nbsp;|&nbsp;
+        <span style="color:var(--red)">새벽 02:17</span>
+      </div>
+      <div style="font-size:13px; font-weight:bold; color:var(--green); margin-bottom:12px;">
+        [예림] 미선아, 이걸 보고 있다면 — 꼭 읽어줘
+      </div>
+      <div class="intro-body" id="pro-mail-body"></div>
+      <div style="margin-top:16px; text-align:right;">
+        <button class="btn" id="mail-next-btn" style="display:none; padding:8px 20px;"
+          onclick="showProStep3()">다음 ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3: 미션 브리핑 -->
+  <div id="pro-brief" style="display:none; width:560px;">
+    <div style="border:1px solid var(--green-dim); padding:32px 36px; background:var(--panel);
+      box-shadow:0 0 40px rgba(0,255,136,0.1);">
+      <div style="font-family:'VT323',monospace; font-size:32px; color:var(--green);
+        text-shadow:0 0 16px var(--green); letter-spacing:4px; margin-bottom:20px; text-align:center;">
+        MISSION BRIEFING
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px; font-size:12px; margin-bottom:24px;" id="brief-body"></div>
+      <div style="border-top:1px solid var(--border); padding-top:16px; margin-top:4px;">
+        <div style="font-size:10px; color:var(--text-dim); margin-bottom:12px; letter-spacing:1px;">⏱ 서버 삭제까지 60분. 타이머가 시작됩니다.</div>
+        <button class="btn" id="brief-start-btn" style="display:none; width:100%; padding:10px; font-size:14px;
+          border-color:var(--green); letter-spacing:2px;" onclick="startGame()">
+          ▶ 서버 접속 — 수사 시작
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- INTRO EMAIL POPUP -->
+<div id="intro-popup">
+  <div class="intro-box">
+    <div class="intro-from">
+      <span style="color:var(--amber)">수신:</span> misun@sec.local &nbsp;|&nbsp;
+      <span style="color:var(--amber)">발신:</span> yrim_final@deleted.sys &nbsp;|&nbsp;
+      <span style="color:var(--red)">새벽 02:17</span>
+    </div>
+    <div class="intro-body" id="intro-type"></div>
+    <div style="margin-top:16px; text-align:right;">
+      <button class="btn" onclick="startGame()" id="enter-btn" style="display:none; font-size:13px; padding:8px 20px;">
+        ▶ 서버 접속
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN DESKTOP -->
+<div id="desktop">
+
+  <!-- TASKBAR -->
+  <div id="taskbar">
+    <span class="taskbar-logo">DELPHI_OS</span>
+    <span class="taskbar-sep">|</span>
+    <span style="font-size:11px; color:var(--text-dim)">user: misun@sec.local</span>
+    <div id="timer-bar">
+      <span class="label">⏱ SERVER DELETE IN:</span>
+      <span id="timer-display">60:00</span>
+    </div>
+    <div id="clock" style="margin-left:20px;"></div>
+    <button id="bgm-btn" onclick="toggleBGM()" style="
+      background:transparent; border:1px solid var(--text-dim); color:var(--text-dim);
+      font-size:13px; padding:2px 8px; cursor:pointer; margin-left:8px;
+      font-family:'Share Tech Mono',monospace; transition:all 0.15s;"
+      onmouseenter="this.style.borderColor='var(--green)';this.style.color='var(--green)'"
+      onmouseleave="this.style.borderColor='var(--text-dim)';this.style.color='var(--text-dim)'">🔊</button>
+  </div>
+
+  <!-- MQ BADGE -->
+  <div class="mq-badge" id="mq-badge">MQ-01 | 접속, 그리고 봉쇄</div>
+
+  <!-- DESKTOP AREA -->
+  <div id="desktop-area">
+    <div id="wallpaper">
+      <div>
+        <div class="wallpaper-text">DELPHI</div>
+        <div class="wallpaper-text" style="font-size:60px; letter-spacing:8px; margin-top:10px;">PROJECT_GHOST</div>
+      </div>
+    </div>
+
+    <!-- Desktop Icons -->
+    <div class="desktop-icon" style="top:30px; left:20px;" ondblclick="openWindow('mail-window'); logStep(1)">
+      <div class="icon-img">📧</div>
+      <div class="icon-label">메일함<br><span style="font-size:9px; color:var(--red)">● 1 unread</span></div>
+    </div>
+
+    <div class="desktop-icon" id="folder-icon" style="top:30px; left:120px;" ondblclick="triggerAlert()">
+      <div class="icon-img">📁</div>
+      <div class="icon-label">Project<br>_Delphi</div>
+    </div>
+
+    <div class="desktop-icon" id="audio-icon" style="top:30px; left:220px; opacity:0.3; pointer-events:none;" ondblclick="openWindow('audio-window')">
+      <div class="icon-img">🔊</div>
+      <div class="icon-label">음성<br>로그</div>
+    </div>
+
+    <!-- MAIL WINDOW -->
+    <div class="window active" id="mail-window" style="display:none;">
+      <div class="window-title" onmousedown="dragStart(event,'mail-window')">
+        <div class="title-dots">
+          <div class="title-dot dot-close" onclick="closeWindow('mail-window')"></div>
+          <div class="title-dot dot-min"></div>
+          <div class="title-dot dot-max"></div>
+        </div>
+        <span class="title-text">📧 MAIL_CLIENT v1.4 — misun@sec.local</span>
+      </div>
+      <div class="window-content">
+        <div class="mail-toolbar">
+          <input class="mail-search" id="mail-search" placeholder="검색: 날짜, 발신자, 내용..." onkeydown="if(event.key==='Enter')searchMail()">
+          <button class="btn" onclick="searchMail()">검색</button>
+          <button class="btn red" onclick="clearSearch()">초기화</button>
+        </div>
+        <div class="mail-list" id="mail-list"></div>
+        <div class="mail-body" id="mail-body"></div>
+        <div class="progress-row">
+          <span class="progress-label">MQ-01 진행</span>
+          <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+          <span id="progress-pct" style="font-size:10px; color:var(--green)">0%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECURITY ALERT WINDOW -->
+    <div class="window" id="alert-window" style="display:none;">
+      <div class="window-title">
+        <div class="title-dots">
+          <div class="title-dot" style="background:#330011;"></div>
+          <div class="title-dot" style="background:#330011;"></div>
+          <div class="title-dot" style="background:#330011;"></div>
+        </div>
+        <span class="title-text">⚠ SECURITY_MONITOR — 보안팀 알림</span>
+      </div>
+      <div class="window-content">
+        <div class="alert-header">
+          <div class="alert-icon">🔴</div>
+          <div class="alert-title">침입 탐지</div>
+          <div class="alert-sub">INTRUSION DETECTED — ISOLATION MODE ACTIVE</div>
+        </div>
+        <div class="alert-status">
+          <div class="status-row">
+            <span class="status-label">서버 상태</span>
+            <span class="status-val" id="server-status">격리 중 (ISOLATED)</span>
+          </div>
+          <div class="status-row">
+            <span class="status-label">외부 접속자</span>
+            <span class="status-val">misun@sec.local</span>
+          </div>
+          <div class="status-row">
+            <span class="status-label">보안팀 알림</span>
+            <span class="status-val" id="alert-sent">발송 완료</span>
+          </div>
+          <div class="status-row">
+            <span class="status-label">관리자</span>
+            <span class="status-val">보람 / BORAM_ADMIN</span>
+          </div>
+          <div class="status-row">
+            <span class="status-label">오답 횟수</span>
+            <span class="status-val" id="wrong-count">0 / 3</span>
+          </div>
+        </div>
+        <div class="pw-section">
+          <div class="pw-label">⚿ 보안 관리자 인증 코드 입력 (격리 해제):</div>
+          <div class="pw-row">
+            <input id="pw-input" placeholder="비밀번호 입력..." autocomplete="off"
+              onkeydown="if(event.key==='Enter')checkPassword()">
+            <button class="btn" onclick="checkPassword()">확인</button>
+          </div>
+          <div class="pw-attempts" id="pw-msg"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AUDIO LOG WINDOW -->
+    <div class="window" id="audio-window" style="display:none;">
+      <div class="window-title" onmousedown="dragStart(event,'audio-window')">
+        <div class="title-dots">
+          <div class="title-dot dot-close" onclick="closeWindow('audio-window')"></div>
+          <div class="title-dot dot-min"></div>
+          <div class="title-dot dot-max"></div>
+        </div>
+        <span class="title-text">🔊 음성 로그 — 예림 AI</span>
+      </div>
+      <div class="window-content">
+        <div class="audio-log-list" id="audio-list"></div>
+      </div>
+    </div>
+
+  </div><!-- /desktop-area -->
+</div><!-- /desktop -->
+
+<!-- STEP TRACKER -->
+<div id="step-tracker">
+  <div class="step-title">MQ-01 퀘스트 흐름</div>
+  <div class="step-item" id="s0"><div class="step-check"></div>서버 접속</div>
+  <div class="step-item" id="s1"><div class="step-check"></div>메일함 열기</div>
+  <div class="step-item" id="s2"><div class="step-check"></div>메일 탐색 / 예림 메일 확인</div>
+  <div class="step-item" id="s3"><div class="step-check"></div>결제 내역 검색</div>
+  <div class="step-item" id="s4"><div class="step-check"></div>비밀번호 입력 및 해제</div>
+</div>
+
+<!-- NOTIFICATIONS -->
+<div id="notifications"></div>
+
+<!-- CHAOS CURSOR -->
+<div id="chaos-cursor"></div>
+
+<!-- GLITCH OVERLAY -->
+<div id="glitch-overlay"></div>
+
+<!-- SUCCESS OVERLAY -->
+<div id="success-overlay">
+  <div class="success-box">
+    <div class="success-icon">🔓</div>
+    <div class="success-title">격리 해제 완료</div>
+    <div class="success-msg">서버 탐색 권한이 복원되었습니다.<br>예림이 남긴 음성 파일이 활성화되고 있습니다...</div>
+    <div class="voice-log">
+      <div class="speaker">📻 예림_AI_VOICE_#01.wav</div>
+      <div class="line" id="voice-text"></div>
+    </div>
+    <div style="margin-top:12px;">
+      <span style="font-size:10px; color:var(--text-dim); display:block; margin-bottom:8px;">획득 보상:</span>
+      <span class="reward-tag">🔑 서버 탐색 권한</span>
+      <span class="reward-tag">🔊 예림 AI 음성 #1</span>
+      <span class="reward-tag">📂 MQ-02 잠금 해제</span>
+    </div>
+    <div class="timer-remain" id="timer-remain-show"></div>
+    <div style="margin-top:20px;">
+      <button class="btn" onclick="continueToMQ02()" style="font-size:13px; padding:10px 24px; border-color:var(--green); width:100%;">
+        ▶▶ MQ-02 진행 — '사라진 10분'
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────
+const state = {
+  timerSec: 3600,
+  timerRunning: false,
+  alertActive: false,
+  wrongCount: 0,
+  mailSearched: false,
+  introMailRead: false,
+  paymentFound: false,
+  stepsDone: new Set(),
+  mq01Done: false
+};
+
+// 정답: 띄어쓰기·공백 무시하고 비교
+function isCorrectAnswer(val) {
+  const clean = val.replace(/\s/g, '').toLowerCase();
+  const answers = ['마라탕1단계', '마라탕일단계'];
+  return answers.some(a => a.replace(/\s/g, '') === clean);
+}
+
+// ─────────────────────────────────────────────
+// MAIL DATA
+// ─────────────────────────────────────────────
+const mails = [
+  {
+    id: 'm_alert',
+    from: 'system@boram-sec.local',
+    subject: '[보안 경고] 비인가 외부 접속 감지 — 격리 모드 전환',
+    date: '오늘 02:17',
+    read: false,
+    tag: 'security',
+    body: `[SYSTEM ALERT] 외부 IP에서 서버 접속이 감지되었습니다.
+
+서버: ghost_yerim_final.srv
+상태: 격리 모드 전환 완료
+탐지 시각: 02:17:03
+관리자: 보람 본부장 (BORAM_ADMIN)
+
+비인가 접속자는 즉시 연결을 끊으십시오.
+3분 내 인증 실패 시 전체 데이터 삭제가 시작됩니다.`
+  },
+  {
+    id: 'm_yerim',
+    from: 'yrim_final@deleted.sys',
+    subject: '[예림] 미선아, 이걸 보고 있다면 — 꼭 읽어줘',
+    date: '2024.11.28 23:44',
+    read: false,
+    tag: 'hint',
+    body: `미선아.
+
+이 메일이 전달됐다면 나는 이미 없을 거야.
+Project_Delphi 폴더 안에 모든 증거가 있어.
+
+그런데 조심해— 보람이 서버를 감시하고 있어.
+격리 시스템이 발동되면 비밀번호를 입력해야 해.
+
+힌트는... 우리 처음 밤샘 코딩할 때 시켜 먹었던 그 메뉴 기억나?
+결제 내역을 찾아봐. 날짜는 2023년 5월 12일이야.
+
+그게 답이야. 믿어.
+
+— 예림`
+  },
+  {
+    id: 'm_payment',
+    from: 'receipt@kakaopay.sys',
+    subject: '[영수증] 2023-05-12 결제 완료',
+    date: '2023.05.12',
+    read: true,
+    tag: 'payment',
+    hidden: true,
+    body: `━━━━━━━━━━━━━━━━━━━━━━━
+결제 영수증 (카카오페이)
+━━━━━━━━━━━━━━━━━━━━━━━
+
+결제일시: 2023-05-12 23:51
+결제자  : 김예림
+
+──────────────────────────
+항목
+──────────────────────────
+🍲 마라탕 1단계      ₩12,000
+🥢 사리 추가          ₩2,000
+🧃 음료 2잔            ₩5,000
+──────────────────────────
+합계                 ₩19,000
+
+결제 수단: 카카오페이
+승인번호: 0512-YR-2301
+
+메모: "밤새 고생했다 미선아 ☺"
+━━━━━━━━━━━━━━━━━━━━━━━`
+  },
+  {
+    id: 'm_boram',
+    from: 'boram@itcorp.co.kr',
+    subject: '[기밀] 데이터 인수 최종 협의 — 응답 바람',
+    date: '2024.11.25 16:33',
+    read: true,
+    tag: 'evidence',
+    hidden: true,
+    body: `김예림 씨,
+
+이 메일은 기록에 남지 않습니다.
+
+최종 협의 내용: 델파이 소스코드 전체 양도.
+기한은 이번 주 금요일.
+
+거부 시... 알고 계시죠?
+
+—보람`
+  }
+];
+
+let visibleMails = ['m_alert', 'm_yerim'];
+
+// ─────────────────────────────────────────────
+// BOOT SEQUENCE
+// ─────────────────────────────────────────────
+window.addEventListener('load', () => {
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  setTimeout(() => {
+    document.getElementById('boot-screen').style.transition = 'opacity 0.8s';
+    document.getElementById('boot-screen').style.opacity = '0';
+    setTimeout(() => {
+      document.getElementById('boot-screen').style.display = 'none';
+      showIntroMail();
+    }, 800);
+  }, 3800);
+});
+
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('ko-KR', { hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
+}
+
+// ─────────────────────────────────────────────
+// PROLOGUE — 3단계 인트로
+// ─────────────────────────────────────────────
+function showIntroMail() {
+  // 기존 intro-popup은 숨기고 프롤로그 오버레이 사용
+  document.getElementById('intro-popup').style.display = 'none';
+  showProStep1();
+}
+
+function showProStep1() {
+  const ov = document.getElementById('prologue-overlay');
+  ov.style.display = 'flex';
+
+  const newsEl = document.getElementById('pro-news');
+  newsEl.style.display = 'flex';
+  newsEl.style.flexDirection = 'column';
+
+  const headline = '보안 개발자 김예림 씨 의문사\n— 용의자 2명, 엇갈린 진술';
+  const body = `어제 오후 11시경, IT 보안 스타트업 소속 개발자 김예림(32) 씨가 회사 서버실에서 숨진 채 발견되었습니다.
+
+경찰은 타살 가능성에 무게를 두고 수사 중이며, 유력 용의자 두 명을 특정했습니다.
+
+  ▸ 최보람 (IT기업 본부장)
+    피해자가 근무하던 회사의 실세. 사건 당일 야근 기록이 있으나
+    "카페에 있었다"며 알리바이를 주장 중.
+    피해자와 기술 탈취 분쟁이 있었다는 제보 접수.
+
+  ▸ 임선진 (피해자 직속 후배 개발자)
+    사건 당일 피해자와 마지막으로 연락한 인물.
+    피해자 사망 직전 수차례 메시지를 보낸 정황 확인.
+    "경고하려 했을 뿐"이라고 주장하나, 유인 가능성도 배제 못해.
+
+경찰은 피해자의 클라우드 서버를 증거로 확보하려 하고 있으나,
+서버는 60분 후 자동 삭제 예정으로 시간이 촉박한 상황입니다.`;
+
+  // 뉴스 타이프라이터
+  typewrite(document.getElementById('news-headline'), headline, 30, () => {
+    setTimeout(() => {
+      typewrite(document.getElementById('news-body'), body, 12, () => {
+        setTimeout(() => {
+          document.getElementById('news-next-btn').style.display = 'inline-block';
+        }, 400);
+      });
+    }, 300);
+  });
+}
+
+function showProStep2() {
+  sfxClick();
+  document.getElementById('pro-news').style.display = 'none';
+  const mailEl = document.getElementById('pro-mail');
+  mailEl.style.display = 'block';
+
+  const mailText = `미선아.
+
+이 메일이 전달됐다면 나는 이미 없을 거야.
+
+너도 뉴스 봤지? 경찰은 나를 두고 이러쿵저러쿵 하고 있겠지만
+진실은 내 서버 안에 있어.
+
+나를 죽인 건 내 기술을 탐낸 사람이야.
+보람이 오래전부터 델파이 소스코드를 노렸고,
+나를 협박하고 막으려 했어.
+
+근데 미선아 한 가지 더 말해야겠어.
+그날 밤 선진이 내게 계속 메시지를 보냈어.
+"도망가라"고, "보람이 오고 있다"고.
+선진이 걱정해서 그런 건지, 아니면 다른 이유가 있는 건지는...
+솔직히 나도 확신이 없어.
+직접 확인해줘.
+
+모든 단서가 내 클라우드 서버에 있어.
+서버는 60분 후 영구 삭제돼. 시간이 없어.
+
+증거를 찾으면 경찰에 넘겨줘. 진실을 밝혀줘.
+Project_Delphi 폴더부터 시작해.
+
+— 예림`;
+
+  typewrite(document.getElementById('pro-mail-body'), mailText, 20, () => {
+    setTimeout(() => {
+      document.getElementById('mail-next-btn').style.display = 'inline-block';
+    }, 300);
+  });
+}
+
+function showProStep3() {
+  sfxClick();
+  document.getElementById('pro-mail').style.display = 'none';
+  const briefEl = document.getElementById('pro-brief');
+  briefEl.style.display = 'block';
+
+  const items = [
+    { icon: '🎯', color: 'var(--green)',  title: '목표',
+      desc: '예림의 서버에서 증거를 수집하고, 진범의 ID를 입력해 경찰에 넘겨라.' },
+    { icon: '🔍', color: 'var(--amber)',  title: '용의자',
+      desc: '최보람 — IT기업 본부장. 기술 탈취 의혹. 알리바이 주장 중.\n임선진 — 마지막 목격자. 경고했다고 하지만... 진짜 의도는?' },
+    { icon: '⚠',  color: 'var(--red)',   title: '제한',
+      desc: '서버는 60분 후 영구 삭제된다. 시간이 없다.' },
+    { icon: '📋', color: 'var(--blue)',  title: '방법',
+      desc: '메일, 파일, 로그를 탐색해 증거를 수집하라.\n충분한 증거 확보 후 진범의 ID를 직접 입력해 탈출.' },
+  ];
+
+  const bodyEl = document.getElementById('brief-body');
+  bodyEl.innerHTML = items.map(it => `
+    <div style="display:flex; gap:12px; align-items:flex-start; padding:10px;
+      border:1px solid var(--border); background:rgba(0,255,136,0.02);">
+      <span style="font-size:20px; flex-shrink:0;">${it.icon}</span>
+      <div>
+        <div style="font-size:11px; color:${it.color}; letter-spacing:2px; margin-bottom:3px;">${it.title}</div>
+        <div style="font-size:11px; color:var(--text); line-height:1.8; white-space:pre-line;">${it.desc}</div>
+      </div>
+    </div>`).join('');
+
+  setTimeout(() => {
+    document.getElementById('brief-start-btn').style.display = 'block';
+  }, 600);
+}
+
+function startGame() {
+  document.getElementById('prologue-overlay').style.display = 'none';
+  document.getElementById('intro-popup').style.display = 'none';
+  state.timerRunning = true;
+  startTimer();
+  setStep('s0', 'done');
+  showNotif('서버에 접속했습니다. Project_Delphi 폴더를 찾으세요.', 'green', 4000);
+  renderMailList();
+  renderAudioList();
+  initAudio();
+  startBGM();
+}
+
+function typewrite(el, text, speed, cb) {
+  let i = 0;
+  el.textContent = '';
+  const t = setInterval(() => {
+    if (i < text.length) {
+      el.textContent += text[i++];
+      if (i % 6 === 0) sfxTypeKey();
+    } else {
+      clearInterval(t);
+      if (cb) cb();
+    }
+  }, speed);
+}
+
+// ─────────────────────────────────────────────
+// AUDIO ENGINE (Web Audio API)
+// ─────────────────────────────────────────────
+let audioCtx = null;
+let bgmNodes = {};
+let bgmRunning = false;
+let masterGain = null;
+let sfxGain = null;
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.42;
+  masterGain.connect(audioCtx.destination);
+  // 효과음 전용 gain (BGM 뮤트와 독립)
+  sfxGain = audioCtx.createGain();
+  sfxGain.gain.value = 1.0;
+  sfxGain.connect(audioCtx.destination);
+}
+
+// ── BGM: 미니멀 피아노 + 스트링 스릴러 ────────
+function startBGM() {
+  if (bgmRunning || !audioCtx) return;
+  bgmRunning = true;
+
+  const sr = audioCtx.sampleRate;
+  const now = audioCtx.currentTime;
+
+  // 리버브 컨볼버 생성
+  function makeReverb(duration = 2.5, decay = 2.0) {
+    const len = sr * duration;
+    const buf = audioCtx.createBuffer(2, len, sr);
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < len; i++)
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+    }
+    const conv = audioCtx.createConvolver();
+    conv.buffer = buf;
+    return conv;
+  }
+
+  const reverb = makeReverb(3.0, 2.5);
+  const reverbGain = audioCtx.createGain();
+  reverbGain.gain.value = 0.38;
+  reverb.connect(reverbGain);
+  reverbGain.connect(masterGain);
+  bgmNodes.reverb = reverb;
+  bgmNodes.reverbGain = reverbGain;
+
+  // 피아노 음 생성 (사인+삼각 혼합으로 자연스러운 피아노 톤)
+  function piano(freq, startTime, duration, vol = 0.18) {
+    const osc1 = audioCtx.createOscillator();
+    const osc2 = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc1.type = 'sine';
+    osc1.frequency.value = freq;
+    osc2.type = 'triangle';
+    osc2.frequency.value = freq * 2.01; // 약간 detune된 배음
+    const mix = audioCtx.createGain();
+    mix.gain.value = 0.25;
+    osc1.connect(gain);
+    osc2.connect(mix);
+    mix.connect(gain);
+    // 어택-서스테인-릴리즈
+    gain.gain.setValueAtTime(0, startTime);
+    gain.gain.linearRampToValueAtTime(vol, startTime + 0.012);
+    gain.gain.exponentialRampToValueAtTime(vol * 0.55, startTime + 0.18);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+    gain.connect(masterGain);
+    gain.connect(reverb);
+    osc1.start(startTime); osc1.stop(startTime + duration + 0.05);
+    osc2.start(startTime); osc2.stop(startTime + duration + 0.05);
+  }
+
+  // 스트링 패드 (낮고 따뜻한 현악)
+  function stringPad(freq, startTime, duration, vol = 0.055) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    const filter = audioCtx.createBiquadFilter();
+    osc.type = 'sawtooth';
+    osc.frequency.value = freq;
+    filter.type = 'lowpass';
+    filter.frequency.value = 900;
+    filter.Q.value = 0.8;
+    gain.gain.setValueAtTime(0, startTime);
+    gain.gain.linearRampToValueAtTime(vol, startTime + 0.6);
+    gain.gain.setValueAtTime(vol, startTime + duration - 0.5);
+    gain.gain.linearRampToValueAtTime(0, startTime + duration);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+    gain.connect(reverb);
+    osc.start(startTime); osc.stop(startTime + duration + 0.1);
+  }
+
+  // ── 멜로디 패턴 (Am 단조, 4/4박, BPM≈58) ──
+  // 슬프고 긴장된 미니멀 피아노 루프
+  const bps = 58 / 60; // beats per second
+  const b = 1 / bps;   // 1박 길이(초)
+
+  // 피아노 멜로디 시퀀스 [음계, 시작박, 지속박, 볼륨]
+  // A3=220, B3=246.9, C4=261.6, D4=293.7, E4=329.6, F4=349.2, G4=392, A4=440
+  const melody = [
+    // 1마디: Am 내림 → 숨죽이는 시작
+    [440,   0,    2.2, 0.16],  // A4 (긴 음)
+    [392,   2.2,  1.0, 0.13],  // G4
+    [349.2, 3.2,  0.8, 0.11],  // F4
+    // 2마디: 하강
+    [329.6, 4.0,  1.5, 0.14],  // E4
+    [293.7, 5.5,  0.8, 0.10],  // D4
+    [261.6, 6.3,  1.7, 0.15],  // C4 (숨)
+    // 3마디: 텐션 상승
+    [246.9, 8.0,  0.7, 0.12],  // B3
+    [261.6, 8.7,  0.6, 0.10],  // C4
+    [293.7, 9.3,  0.7, 0.11],  // D4
+    [329.6, 10.0, 1.8, 0.16],  // E4 (강조)
+    // 4마디: 해결 안 되는 끝맺음
+    [311.1, 11.8, 1.0, 0.12],  // Eb4 (불안)
+    [293.7, 12.8, 1.2, 0.10],  // D4
+    [261.6, 14.0, 2.0, 0.08],  // C4 (사라짐)
+  ];
+
+  // 왼손 베이스 [Am 보이싱]
+  const bass = [
+    [110,   0,   4.0, 0.14],   // A2
+    [130.8, 4.0, 4.0, 0.12],   // C3
+    [123.5, 8.0, 4.0, 0.13],   // B2
+    [110,  12.0, 4.0, 0.11],   // A2
+  ];
+
+  // 스트링 코드 패드
+  const strings = [
+    [220,   0,   8.0,  0.05],  // A3
+    [261.6, 0,   8.0,  0.04],  // C4
+    [329.6, 0,   8.0,  0.03],  // E4
+    [246.9, 8.0, 8.0,  0.04],  // B3
+    [293.7, 8.0, 8.0,  0.03],  // D4
+  ];
+
+  const loopLen = 16 * b; // 16박 = 1루프
+
+  function scheduleLoop(offset) {
+    melody.forEach(([freq, beat, dur, vol]) =>
+      piano(freq, now + offset + beat * b, dur * b, vol));
+    bass.forEach(([freq, beat, dur, vol]) =>
+      piano(freq, now + offset + beat * b, dur * b, vol));
+    strings.forEach(([freq, beat, dur, vol]) =>
+      stringPad(freq, now + offset + beat * b, dur * b, vol));
+  }
+
+  // 첫 루프 + 2초 뒤 두 번째 루프 예약 (연속 루프)
+  scheduleLoop(0);
+  scheduleLoop(loopLen);
+
+  // 루프 타이머: loopLen마다 다음 루프 예약
+  let loopCount = 2;
+  bgmNodes.loopTimer = setInterval(() => {
+    if (!bgmRunning) return;
+    scheduleLoop(loopLen * loopCount);
+    loopCount++;
+  }, loopLen * 1000);
+}
+
+function stopBGM() {
+  if (!bgmRunning) return;
+  bgmRunning = false;
+  clearInterval(bgmNodes.loopTimer);
+  bgmNodes = {};
+}
+
+// ── 효과음 ───────────────────────────────────
+function sfxClick() {
+  if (!sfxGain) return;
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'square';
+  osc.frequency.setValueAtTime(1100, t);
+  osc.frequency.exponentialRampToValueAtTime(600, t + 0.04);
+  gain.gain.setValueAtTime(0.12, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+  osc.connect(gain); gain.connect(sfxGain);
+  osc.start(t); osc.stop(t + 0.07);
+}
+
+function sfxOpen() {
+  if (!sfxGain) return;
+  const t = audioCtx.currentTime;
+  [0, 0.06, 0.12].forEach((delay, i) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 520 * Math.pow(1.2, i);
+    gain.gain.setValueAtTime(0.09, t + delay);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + delay + 0.09);
+    osc.connect(gain); gain.connect(sfxGain);
+    osc.start(t + delay); osc.stop(t + delay + 0.1);
+  });
+}
+
+function sfxAlert() {
+  if (!sfxGain) return;
+  const t = audioCtx.currentTime;
+  [0, 0.20, 0.40].forEach(delay => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 200;
+    gain.gain.setValueAtTime(0.20, t + delay);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + delay + 0.16);
+    osc.connect(gain); gain.connect(sfxGain);
+    osc.start(t + delay); osc.stop(t + delay + 0.17);
+  });
+}
+
+function sfxSuccess() {
+  if (!sfxGain) return;
+  const t = audioCtx.currentTime;
+  [261.6, 329.6, 392.0, 523.3].forEach((freq, i) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.13, t + i * 0.11);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + i * 0.11 + 0.28);
+    osc.connect(gain); gain.connect(sfxGain);
+    osc.start(t + i * 0.11); osc.stop(t + i * 0.11 + 0.3);
+  });
+}
+
+function sfxError() {
+  if (!sfxGain) return;
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(280, t);
+  osc.frequency.exponentialRampToValueAtTime(75, t + 0.28);
+  gain.gain.setValueAtTime(0.22, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+  osc.connect(gain); gain.connect(sfxGain);
+  osc.start(t); osc.stop(t + 0.35);
+}
+
+// 타이프라이터 키음 — 인트로/성공 팝업 전용
+let typeKeySfxEnabled = false;
+function sfxTypeKey() {
+  if (!sfxGain || !typeKeySfxEnabled) return;
+  const t = audioCtx.currentTime;
+  const sr = audioCtx.sampleRate;
+  const buf = audioCtx.createBuffer(1, sr * 0.022, sr);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++)
+    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sr * 0.006));
+  const src = audioCtx.createBufferSource();
+  const gain = audioCtx.createGain();
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.value = 2800 + Math.random() * 400;
+  filter.Q.value = 1.2;
+  gain.gain.value = 0.18;
+  src.buffer = buf;
+  src.connect(filter); filter.connect(gain); gain.connect(sfxGain);
+  src.start(t);
+}
+
+// typewrite 래퍼: 키음 켜고 실행 후 끄기
+function typewriteWithKeys(el, text, speed, cb) {
+  typeKeySfxEnabled = true;
+  typewrite(el, text, speed, () => {
+    typeKeySfxEnabled = false;
+    if (cb) cb();
+  });
+}
+
+// BGM 볼륨 뮤트 토글 (sfxGain은 유지)
+let bgmMuted = false;
+function toggleBGM() {
+  if (!masterGain) return;
+  bgmMuted = !bgmMuted;
+  masterGain.gain.linearRampToValueAtTime(
+    bgmMuted ? 0 : 0.42,
+    audioCtx.currentTime + 0.5
+  );
+  document.getElementById('bgm-btn').textContent = bgmMuted ? '🔇' : '🔊';
+}
+
+// ─────────────────────────────────────────────
+// TIMER
+// ─────────────────────────────────────────────
+function startTimer() {
+  const t = setInterval(() => {
+    if (!state.timerRunning) return;
+    state.timerSec--;
+    if (state.timerSec <= 0) {
+      clearInterval(t);
+      document.getElementById('timer-display').textContent = '00:00';
+      // timeout ending
+      document.getElementById('timer-display').style.color = '#330011';
+      return;
+    }
+    const m = Math.floor(state.timerSec / 60).toString().padStart(2, '0');
+    const s = (state.timerSec % 60).toString().padStart(2, '0');
+    const el = document.getElementById('timer-display');
+    el.textContent = `${m}:${s}`;
+    if (state.timerSec <= 600) el.style.color = '#ff3355';
+    else if (state.timerSec <= 1800) el.style.color = '#ffaa00';
+  }, 1000);
+}
+
+// ─────────────────────────────────────────────
+// MAIL
+// ─────────────────────────────────────────────
+function renderMailList(filter) {
+  const list = document.getElementById('mail-list');
+  list.innerHTML = '';
+  const toShow = mails.filter(m => visibleMails.includes(m.id) && (!filter || m.from.includes(filter) || m.subject.includes(filter) || m.body.includes(filter)));
+  if (toShow.length === 0) {
+    list.innerHTML = '<div style="padding:16px; text-align:center; color:var(--text-dim); font-size:12px;">검색 결과 없음</div>';
+    return;
+  }
+  toShow.forEach(m => {
+    const div = document.createElement('div');
+    div.className = 'mail-item' + (m.read ? '' : '');
+    div.innerHTML = `
+      <div class="mail-dot ${m.read ? 'read' : ''}"></div>
+      <div class="mail-info">
+        <div class="mail-from">${m.from}</div>
+        <div class="mail-subject">${m.subject}</div>
+      </div>
+      <div class="mail-date">${m.date}</div>`;
+    div.onclick = () => { sfxClick(); openMail(m.id); };
+    list.appendChild(div);
+  });
+}
+
+function openMail(id) {
+  const m = mails.find(x => x.id === id);
+  if (!m) return;
+  m.read = true;
+  const body = document.getElementById('mail-body');
+  body.classList.add('visible');
+  body.innerHTML = `<div style="font-size:10px; color:var(--text-dim); margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid var(--border);">
+    <b style="color:var(--amber)">발신:</b> ${m.from} &nbsp;|&nbsp;
+    <b style="color:var(--amber)">날짜:</b> ${m.date}
+  </div>
+  <div style="font-size:13px; font-weight:bold; margin-bottom:10px; color:var(--green);">${m.subject}</div>
+  <div style="white-space:pre-wrap; font-size:12px; line-height:1.8;">${formatMailBody(m.body)}</div>`;
+
+  // Mark items selected
+  document.querySelectorAll('.mail-item').forEach(el => el.classList.remove('selected'));
+
+  if (id === 'm_yerim') {
+    setStep('s2', 'done');
+    setProgress(50);
+    state.introMailRead = true;
+  }
+  if (id === 'm_payment') {
+    setStep('s3', 'done');
+    setProgress(75);
+    state.paymentFound = true;
+  }
+  renderMailList(document.getElementById('mail-search').value || null);
+}
+
+function formatMailBody(text) {
+  return text
+    .replace(/마라탕 1단계/g, '<span class="highlight" title="비밀번호 힌트!">마라탕 1단계</span>')
+    .replace(/마라탕1단계/g, '<span class="highlight" title="비밀번호 힌트!">마라탕1단계</span>');
+}
+
+function searchMail() {
+  const q = document.getElementById('mail-search').value.trim();
+  if (!q) { renderMailList(); return; }
+
+  // Unlock payment mail when searching date
+  if ((q.includes('2023') && (q.includes('05') || q.includes('5'))) ||
+       q.includes('마라탕') || q.includes('결제') || q.includes('receipt')) {
+    if (!visibleMails.includes('m_payment')) {
+      visibleMails.push('m_payment');
+    }
+    if (!state.mailSearched) {
+      state.mailSearched = true;
+    }
+  }
+  renderMailList(q);
+}
+
+function clearSearch() {
+  document.getElementById('mail-search').value = '';
+  renderMailList();
+}
+
+// ─────────────────────────────────────────────
+// ALERT / FOLDER CLICK
+// ─────────────────────────────────────────────
+function triggerAlert() {
+  if (state.alertActive) return;
+  state.alertActive = true;
+  sfxAlert();
+  showGlitch();
+
+  // Chaos cursor
+  startChaosCursor();
+
+  setTimeout(() => {
+    openWindow('alert-window');
+    showNotif('⚠ 침입 탐지! 서버가 격리 모드로 전환되었습니다.', 'red', 6000);
+    setStep('s2', 'active');
+  }, 600);
+}
+
+function showGlitch() {
+  const overlay = document.getElementById('glitch-overlay');
+  overlay.style.display = 'block';
+  overlay.innerHTML = '';
+  for (let i = 0; i < 8; i++) {
+    const line = document.createElement('div');
+    line.className = 'glitch-line';
+    line.style.top = Math.random() * 100 + 'vh';
+    line.style.left = '0';
+    line.style.width = Math.random() * 60 + 40 + 'vw';
+    line.style.animationDelay = Math.random() * 0.3 + 's';
+    overlay.appendChild(line);
+  }
+  setTimeout(() => { overlay.style.display = 'none'; overlay.innerHTML = ''; }, 600);
+}
+
+let chaosCursorActive = false;
+let chaosInterval;
+
+function startChaosCursor() {
+  if (chaosCursorActive) return;
+  chaosCursorActive = true;
+  const el = document.getElementById('chaos-cursor');
+  el.style.display = 'block';
+  let t = 0;
+  chaosInterval = setInterval(() => {
+    t++;
+    el.style.left = (Math.random() * window.innerWidth) + 'px';
+    el.style.top = (Math.random() * window.innerHeight) + 'px';
+    if (t > 12) {
+      clearInterval(chaosInterval);
+      el.style.display = 'none';
+      chaosCursorActive = false;
+    }
+  }, 120);
+}
+
+// ─────────────────────────────────────────────
+// PASSWORD
+// ─────────────────────────────────────────────
+function checkPassword() {
+  const input = document.getElementById('pw-input');
+  const val = input.value.trim();
+  const msg = document.getElementById('pw-msg');
+
+  if (isCorrectAnswer(val)) {
+    sfxSuccess();
+    // SUCCESS
+    input.classList.add('success');
+    input.disabled = true;
+    document.getElementById('server-status').textContent = '격리 해제 완료 ✓';
+    document.getElementById('server-status').className = 'status-val ok';
+    document.getElementById('alert-sent').textContent = '차단됨';
+    document.getElementById('alert-sent').className = 'status-val ok';
+    msg.style.color = 'var(--green)';
+    msg.textContent = '✓ 인증 성공 — 격리 해제';
+    document.getElementById('alert-window').style.animation = 'none';
+    document.getElementById('alert-window').style.boxShadow = '0 0 20px rgba(0,255,136,0.2)';
+    document.getElementById('alert-window').style.borderColor = 'var(--green-dim)';
+
+    setTimeout(() => {
+      setStep('s4', 'done');
+      setProgress(100);
+      unlockAudio();
+      showSuccess();
+    }, 800);
+
+  } else {
+    state.wrongCount++;
+    sfxError();
+    input.classList.add('error');
+    setTimeout(() => input.classList.remove('error'), 400);
+    document.getElementById('wrong-count').textContent = `${state.wrongCount} / 3`;
+
+    if (state.wrongCount >= 3) {
+      msg.textContent = `⚠ 3회 오답 — 추가 잠금 발동 (힌트 토큰 1개 필요)`;
+      msg.style.color = 'var(--red)';
+      showNotif('❗ 3회 오답. 힌트: 예림 메일의 "그 메뉴"를 결제 내역에서 확인하세요.', 'red', 8000);
+    } else {
+      msg.textContent = `✗ 오답 (${state.wrongCount}/3회) — 메일함에서 힌트를 확인하세요`;
+      msg.style.color = '#ff3355aa';
+    }
+
+    showGlitch();
+  }
+  input.value = '';
+}
+
+// ─────────────────────────────────────────────
+// AUDIO
+// ─────────────────────────────────────────────
+const audioLogs = [
+  { id: 1, name: '예림_AI_VOICE_#01.wav', status: '잠금', locked: true,
+    text: '잘 찾았어. 이제 진짜 시작이야. 사건 당일 로그 폴더로 가. 보람 법인카드 결제 내역 꼭 확인해—숫자 하나하나가 다 말을 하거든. 누군가 거짓말을 하고 있어.' },
+  { id: 2, name: '예림_AI_VOICE_#02.wav', status: 'MQ-02 완료 후 해제', locked: true,
+    text: '미선아, 보람 법인카드 결제 내역 봤어? 카드사 승인번호에 비밀이 있어. 현장에서 긁으면 앞 두 자리가 01~09야. 근데 99로 시작하면... 그건 미리 예약해둔 거거든. 카드 없이도 결제되는 거야. 보람이 카페에 있었다는 게 사실인지 다시 봐.' },
+  { id: 3, name: '예림_AI_VOICE_#03.wav', status: 'MQ-03 완료 후 해제', locked: true,
+    text: '미선아... 비리 장부 안에 날짜별 지시 내역이 있어. 누가 언제 뭘 시켰는지 전부 기록돼 있거든. 그 사람 직원 ID도 같이 적혀 있어. 탈출하기 전에 꼭 확인해.' },
+];
+
+function renderAudioList() {
+  const list = document.getElementById('audio-list');
+  list.innerHTML = '';
+  audioLogs.forEach(a => {
+    const div = document.createElement('div');
+    div.className = `audio-item ${a.locked ? 'locked' : 'unlocked'}`;
+    div.id = `audio-${a.id}`;
+    div.innerHTML = `
+      <div class="audio-icon">${a.locked ? '🔒' : '▶'}</div>
+      <div class="audio-info">
+        <div class="audio-name">${a.name}</div>
+        <div class="audio-status">${a.locked ? a.status : '재생 가능'}</div>
+      </div>`;
+    if (!a.locked) {
+      div.onclick = () => playAudio(a);
+    }
+    list.appendChild(div);
+  });
+}
+
+function playAudio(a) {
+  const el = document.getElementById(`audio-${a.id}`);
+  if (el) {
+    el.classList.add('playing');
+    el.querySelector('.audio-status').textContent = '재생 중...';
+  }
+
+  // 기존 음성 팝업 제거
+  const old = document.getElementById('audio-popup');
+  if (old) old.remove();
+
+  // 전용 팝업 창 생성
+  const popup = document.createElement('div');
+  popup.id = 'audio-popup';
+  popup.className = 'window active';
+  popup.style.cssText = 'width:380px; top:50px; right:20px; z-index:200;';
+  popup.innerHTML = `
+    <div class="window-title" onmousedown="dragStart(event,'audio-popup')">
+      <div class="title-dots">
+        <div class="title-dot dot-close" onclick="this.closest('#audio-popup').remove()"></div>
+        <div class="title-dot dot-min"></div>
+        <div class="title-dot dot-max"></div>
+      </div>
+      <span class="title-text">🔊 ${a.name}</span>
+    </div>
+    <div class="window-content" style="padding:14px;">
+      <div style="font-size:10px; color:var(--text-dim); margin-bottom:10px; display:flex; align-items:center; gap:8px;">
+        <span id="audio-popup-status" style="color:var(--amber)">▶ 재생 중...</span>
+        <div style="flex:1; height:2px; background:var(--border); position:relative; overflow:hidden;">
+          <div id="audio-popup-bar" style="position:absolute; left:0; top:0; bottom:0; width:0%; background:var(--green);
+            box-shadow:0 0 6px var(--green); transition:width 2s linear;"></div>
+        </div>
+      </div>
+      <div style="background:var(--green-dark); border:1px solid var(--border); padding:12px;
+        font-size:12px; line-height:1.8; color:var(--text); min-height:60px;" id="audio-popup-text"></div>
+    </div>`;
+  document.getElementById('desktop-area').appendChild(popup);
+
+  // 프로그레스 바 애니메이션
+  setTimeout(() => {
+    const bar = document.getElementById('audio-popup-bar');
+    if (bar) bar.style.width = '100%';
+  }, 50);
+
+  // 타이프라이터로 텍스트 출력
+  setTimeout(() => {
+    const textEl = document.getElementById('audio-popup-text');
+    const statusEl = document.getElementById('audio-popup-status');
+    if (textEl) {
+      textEl.textContent = '';  // HTML 태그 포함 내용 완전 초기화
+      typewrite(textEl, `"${a.text}"`, 28, () => {
+        if (statusEl) { statusEl.textContent = '✓ 재생 완료'; statusEl.style.color = 'var(--green)'; }
+        if (el) {
+          el.classList.remove('playing');
+          el.querySelector('.audio-status').textContent = '재생 완료';
+        }
+      });
+    }
+  }, 400);
+}
+
+function unlockAudio() {
+  audioLogs[0].locked = false;
+  document.getElementById('audio-icon').style.opacity = '1';
+  document.getElementById('audio-icon').style.pointerEvents = 'auto';
+  renderAudioList();
+}
+
+// ─────────────────────────────────────────────
+// SUCCESS
+// ─────────────────────────────────────────────
+function showSuccess() {
+  state.mq01Done = true;
+  const overlay = document.getElementById('success-overlay');
+  overlay.classList.add('show');
+
+  const m = Math.floor(state.timerSec / 60).toString().padStart(2, '0');
+  const s = (state.timerSec % 60).toString().padStart(2, '0');
+  document.getElementById('timer-remain-show').textContent = `⏱ 잔여 시간: ${m}:${s}`;
+
+  const voiceEl = document.getElementById('voice-text');
+  const voiceMsg = '"잘 찾았어. 이제 진짜 시작이야. 사건 당일 로그 폴더로 가. 보람 법인카드 결제 내역 꼭 확인해—숫자 하나하나가 다 말을 하거든. 누군가 거짓말을 하고 있어."';
+  setTimeout(() => typewrite(voiceEl, voiceMsg, 35), 500);
+}
+
+function continueToMQ02() {
+  document.getElementById('success-overlay').classList.remove('show');
+  document.getElementById('mq-badge').textContent = 'MQ-02 | 사라진 10분';
+
+  // 스텝 트래커 교체
+  document.getElementById('step-tracker').innerHTML = `
+    <div class="step-title">MQ-02 퀘스트 흐름</div>
+    <div class="step-item active" id="q0"><div class="step-check">▶</div>사건 당일 로그 폴더</div>
+    <div class="step-item" id="q1"><div class="step-check"></div>결제 내역 열람</div>
+    <div class="step-item" id="q2"><div class="step-check"></div>승인번호 '99' 확인</div>
+    <div class="step-item" id="q3"><div class="step-check"></div>CCTV 로그 대조</div>
+    <div class="step-item" id="q4"><div class="step-check"></div>알리바이 조작 확정</div>`;
+
+  // 기존 창 닫기
+  ['mail-window','alert-window','audio-window'].forEach(closeWindow);
+
+  // 새 아이콘 추가
+  const area = document.getElementById('desktop-area');
+  const logIcon = document.createElement('div');
+  logIcon.className = 'desktop-icon';
+  logIcon.style.cssText = 'top:30px; left:320px;';
+  logIcon.innerHTML = `<div class="icon-img" style="filter:drop-shadow(0 0 6px #ffaa00)">🗂️</div><div class="icon-label">사건당일<br>로그</div>`;
+  logIcon.ondblclick = () => openMQ02Scene();
+  area.appendChild(logIcon);
+
+  showNotif('🗂 새 폴더 잠금 해제: [사건당일_로그]. 더블클릭해서 열어보세요.', 'amber', 7000);
+  // MQ-02 진입 즉시 음성 #2 해제 — 결제내역 열기 전에 들을 수 있게
+  audioLogs[1].locked = false;
+  renderAudioList();
+  setTimeout(() => showNotif('🔊 예림 AI 음성 #2가 해제되었습니다. 음성 로그를 먼저 확인하세요.', 'green', 6000), 1500);
+  setMQ02Progress(0);
+}
+
+// ─────────────────────────────────────────────
+// MQ-02 SCENE
+// ─────────────────────────────────────────────
+const mq02State = { step: 0, paymentViewed: false, approvalChecked: false, cctvChecked: false, wrongConclusion: false };
+
+function setMQ02Progress(pct) {
+  const fill = document.getElementById('progress-fill');
+  const pctEl = document.getElementById('progress-pct');
+  if (fill) { fill.style.width = pct + '%'; }
+  if (pctEl) { pctEl.textContent = pct + '%'; }
+}
+
+function setMQ02Step(id, status) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.className = `step-item ${status}`;
+  const check = el.querySelector('.step-check');
+  if (status === 'done') check.textContent = '✓';
+  else if (status === 'active') check.textContent = '▶';
+}
+
+function openMQ02Scene() {
+  setMQ02Step('q0', 'done');
+  setMQ02Step('q1', 'active');
+  setMQ02Progress(20);
+
+  // 창이 없으면 생성
+  if (!document.getElementById('mq02-window')) buildMQ02Window();
+  openWindow('mq02-window');
+}
+
+function buildMQ02Window() {
+  const area = document.getElementById('desktop-area');
+
+  // ── MQ-02 메인 탐색기 창
+  const win = document.createElement('div');
+  win.className = 'window active';
+  win.id = 'mq02-window';
+  win.style.cssText = 'width:580px; top:55px; left:30px;';
+  win.innerHTML = `
+    <div class="window-title" onmousedown="dragStart(event,'mq02-window')">
+      <div class="title-dots">
+        <div class="title-dot dot-close" onclick="closeWindow('mq02-window')"></div>
+        <div class="title-dot dot-min"></div>
+        <div class="title-dot dot-max"></div>
+      </div>
+      <span class="title-text">🗂️ 파일 탐색기 — /logs/사건당일_20241128/</span>
+    </div>
+    <div class="window-content">
+      <div style="font-size:10px; color:var(--text-dim); margin-bottom:10px; letter-spacing:1px;">
+        경로: ghost_yerim_final.srv › logs › 사건당일_20241128
+      </div>
+      <div id="mq02-filelist" style="display:flex; flex-direction:column; gap:4px;"></div>
+      <div id="mq02-preview" style="
+        margin-top:12px; padding:12px; background:var(--green-dark);
+        border:1px solid var(--border); font-size:12px; line-height:1.8;
+        display:none; white-space:pre-wrap; max-height:260px; overflow-y:auto;"></div>
+      <div class="progress-row" style="margin-top:10px;">
+        <span class="progress-label">MQ-02 진행</span>
+        <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:20%"></div></div>
+        <span id="progress-pct" style="font-size:10px; color:var(--green)">20%</span>
+      </div>
+    </div>`;
+  area.appendChild(win);
+
+  renderMQ02Files();
+}
+
+const mq02Files = [
+  {
+    id: 'payment', icon: '📊', name: '결제내역.xlsx',
+    desc: '법인카드 / 2024-11-28',
+    content: `법인카드 결제 내역 — 2024.11.28
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+카드 소유자 : 최보람 (본부장)
+카드 번호   : ****-****-****-7743
+
+──────────────────────────────────
+시간      장소              금액       승인번호
+──────────────────────────────────
+18:32    롯데시네마 강남    ₩15,000   0412-BR-0032
+20:44    이탈리안 레스토랑  ₩88,000   0411-BR-0187
+21:10    카페 드 파리 강남  ₩9,500    9921-BR-2841
+23:15    편의점            ₩4,200    0801-BR-0552
+──────────────────────────────────`
+  },
+  {
+    id: 'messenger', icon: '💬', name: '선진_메신저로그.txt',
+    desc: '2024-11-28 21:03~21:15',
+    content: `메신저 로그 — 임선진 ↔ 김예림
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[20:51] 선진: 선배, 오늘 보람 본부장이 임원진이랑 회의했어요.
+              제가 커피 갖다 주다가 들었는데...
+              "예림 팀 서버 접근 권한 이번 주 내로 회수하라"고 했어요.
+
+[20:52] 예림: 알고 있어. 그래서 오늘 다 정리하려고 남았어.
+              증거 파일들 백업해두면 나중에 쓸 수 있을 거야.
+
+[20:53] 선진: 선배... 그 파일들 혹시 델파이 소스코드 관련된 거예요?
+              보람 본부장이 그게 제일 먼저 없애고 싶은 거잖아요.
+
+[20:54] 예림: 맞아. 보람이 인수하고 나서 알고리즘을 완전히 바꿨어.
+              원래 델파이는 복지 예측 시스템이었는데
+              지금은 사람들 행동 패턴 감시하는 도구가 됐거든.
+              내가 그 변조 내역 다 갖고 있어.
+
+[20:58] 선진: ...선배 그거 갖고 있으면 위험한 거 알죠?
+              보람 본부장이 법무팀이랑 뭔가 꾸미고 있다는 소문 있어요.
+
+[21:03] 선진: 선배, 지금 어디예요?
+
+[21:04] 예림: 회사. 마지막으로 파일 정리 중이야. 거의 다 됐어.
+
+[21:06] 선진: 선배!!!! 큰일 났어요.
+              방금 보람 본부장이 경비실에서 야간 출입증 받는 거 봤어요.
+              평소엔 절대 야근 안 하는 사람인데.
+
+[21:07] 선진: 오늘 법무팀 통해서 선배 '불법 데이터 반출' 혐의로
+              고소장 접수했다는 말이 돌아요.
+              선배가 증거 갖고 있는 거 보람 본부장도 알고 있는 것 같아요.
+
+[21:08] 선진: 선배 거기 있으면 안 돼요. 지금 당장 나와요.
+              파일은 나중에 어떻게든 되니까.
+
+[21:09] 예림: 잠깐만. 파일 전송이 거의 다 됐어. 2분만.
+
+[21:11] 선진: 선배!!
+              [21:11:04 — 메시지 전송됨, 수신 확인 없음]
+
+[21:14] 선진: 선배, 보람 본부장이 지금 선배 자리로 가고 있어요.
+              B3 엘리베이터에서 내리는 거 CCTV로 확인했어요.
+              근데... 지금 CCTV 화면이 갑자기 꺼졌어요. B3 전체가.
+
+[21:15] 예림: 뭐?
+
+[21:15] 선진: 빨리요!!! 비상계단!!!
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+[이후 메시지 없음 — 예림 21:15 이후 미응답]
+[선진, 21:17~22:40 사이 총 23회 추가 발신 — 전부 미확인]`
+  },
+  {
+    id: 'cctv', icon: '📹', name: 'CCTV_정지로그.log',
+    desc: '21:05~21:15 / 10분 공백',
+    locked: true,
+    content: `CCTV 시스템 로그 — 2024.11.28
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+[20:58:12] 카메라 B3-07 정상 작동
+[21:00:00] 카메라 B3-07 정상 작동
+[21:05:03] 카메라 B3-07 ██████████ 수동 중단
+[21:05:03] 카메라 B3-08 ██████████ 수동 중단
+[21:05:03] 카메라 B3-09 ██████████ 수동 중단
+[21:30:22] 카메라 B3-07 재개 — 자동 복구
+
+중단 원인  : 관리자 수동 조작
+중단 시각  : 21:05:03
+재개 시각  : 21:30:22
+공백 시간  : 25분 19초
+조작자 ID  : BORAM_ADMIN`
+  }
+];
+
+function renderMQ02Files() {
+  const list = document.getElementById('mq02-filelist');
+  if (!list) return;
+  list.innerHTML = '';
+  mq02Files.forEach(f => {
+    const div = document.createElement('div');
+    div.style.cssText = `
+      display:flex; align-items:center; gap:10px; padding:8px 10px;
+      background:var(--green-dark); border:1px solid var(--border);
+      cursor:${f.locked ? 'not-allowed' : 'pointer'}; transition:border-color 0.15s;
+      opacity:${f.locked ? '0.5' : '1'};`;
+    div.innerHTML = `
+      <span style="font-size:18px">${f.locked ? '🔒' : f.icon}</span>
+      <div style="flex:1">
+        <div style="font-size:12px; color:var(--green)">${f.name}</div>
+        <div style="font-size:10px; color:var(--text-dim)">${f.locked ? '잠금 — 결제 내역을 먼저 확인하세요' : f.desc}</div>
+      </div>
+      <span style="font-size:10px; color:var(--text-dim)">${f.locked ? '🔒' : '열기'}</span>`;
+    if (!f.locked) {
+      div.onmouseenter = () => div.style.borderColor = 'var(--green-dim)';
+      div.onmouseleave = () => div.style.borderColor = 'var(--border)';
+      div.onclick = () => { sfxClick(); openMQ02File(f.id); };
+    }
+    list.appendChild(div);
+  });
+}
+
+function openMQ02File(id) {
+  const f = mq02Files.find(x => x.id === id);
+  const preview = document.getElementById('mq02-preview');
+  preview.style.display = 'block';
+  preview.innerHTML = `<div style="color:var(--amber); margin-bottom:8px; font-size:11px;">
+    ${f.icon} ${f.name}
+    <span style="float:right; color:var(--text-dim)">${f.desc}</span></div>
+    <div>${f.content
+    .replace(/⚠/g, '<span style="color:var(--red)">⚠</span>')
+    .replace(/BORAM_ADMIN/g, '<span style="color:var(--red)">BORAM_ADMIN</span>')}</div>`;
+
+  if (id === 'payment') {
+    mq02State.paymentViewed = true;
+    setMQ02Step('q1', 'done');
+    setMQ02Step('q2', 'active');
+    setMQ02Progress(40);
+    showNotif('📊 결제 내역 확인 완료. 자세히 살펴보세요.', 'amber', 5000);
+
+    // CCTV 잠금 해제
+    setTimeout(() => {
+      mq02Files[2].locked = false;
+      renderMQ02Files();
+      showNotif('📹 CCTV 정지 로그 파일이 잠금 해제되었습니다.', 'green', 5000);
+    }, 1200);
+  }
+
+  if (id === 'cctv') {
+    mq02State.cctvChecked = true;
+    setMQ02Step('q3', 'done');
+    setMQ02Step('q4', 'active');
+    setMQ02Progress(75);
+    showNotif('📹 CCTV 공백 10분 확인. 조작자 ID를 확인하세요.', 'red', 6000);
+
+    // 결론 버튼 표시
+    setTimeout(() => showConclusionPanel(), 800);
+  }
+
+  if (id === 'messenger') {
+    showNotif('💬 선진은 보람의 접근을 미리 알고 경고했습니다. 21:17 이후 23회 발신 — 전부 미확인.', 'amber', 8000);
+  }
+}
+
+function showConclusionPanel() {
+  if (document.getElementById('conclusion-panel')) return;
+  const preview = document.getElementById('mq02-preview');
+  const panel = document.createElement('div');
+  panel.id = 'conclusion-panel';
+  panel.style.cssText = `margin-top:12px; padding:12px; border:1px solid var(--amber);
+    background:rgba(255,170,0,0.05);`;
+  panel.innerHTML = `
+    <div style="font-size:11px; color:var(--amber); margin-bottom:10px; letter-spacing:1px;">
+      ⚖ 결론을 선택하세요 — MQ-02 최종 판정
+    </div>
+    <div style="display:flex; flex-direction:column; gap:6px;">
+      <button class="btn" style="text-align:left; padding:8px 12px; font-size:12px;"
+        onclick="submitConclusion('boram')">
+        ① 보람의 알리바이는 조작되었다<br>
+        <span style="font-size:10px; color:var(--text-dim)">법인카드 예약결제 + CCTV 수동 중단(BORAM_ADMIN)</span>
+      </button>
+      <button class="btn" style="text-align:left; padding:8px 12px; font-size:12px;"
+        onclick="submitConclusion('sunjin')">
+        ② 선진이 예림에게 거짓 경고를 보내 유인했다<br>
+        <span style="font-size:10px; color:var(--text-dim)">21:15 선진의 메신저 메시지가 의심스럽다</span>
+      </button>
+    </div>`;
+  preview.parentNode.appendChild(panel);
+}
+
+function submitConclusion(choice) {
+  if (choice === 'boram') {
+    sfxSuccess();
+    document.getElementById('conclusion-panel').remove();
+    setMQ02Step('q4', 'done');
+    setMQ02Progress(100);
+    showMQ02Success();
+  } else {
+    mq02State.wrongConclusion = true;
+    sfxError();
+    showGlitch();
+    showNotif('⚠ 보람 가스라이팅 발동: "선진이 범인입니까? 증거를 다시 확인하세요."', 'red', 8000);
+    const btns = document.querySelectorAll('#conclusion-panel button');
+    btns[1].style.opacity = '0.3';
+    btns[1].disabled = true;
+    const hint = document.createElement('div');
+    hint.style.cssText = 'margin-top:8px; font-size:11px; color:var(--red); padding:6px; border:1px solid rgba(255,51,85,0.3)';
+    hint.textContent = '🔴 오답. 힌트: 승인번호 앞 두 자리가 [99]인 것은 무엇을 의미하나요?';
+    document.getElementById('conclusion-panel').appendChild(hint);
+  }
+}
+
+function showMQ02Success() {
+  const overlay = document.getElementById('success-overlay');
+  overlay.querySelector('.success-icon').textContent = '🔍';
+  overlay.querySelector('.success-title').textContent = '알리바이 폭로 완료';
+  overlay.querySelector('.success-msg').textContent =
+    '보람의 조작된 알리바이가 논리적으로 증명되었습니다.';
+
+  const rewardEl = overlay.querySelector('.reward-tag').parentNode;
+  rewardEl.innerHTML = `
+    <span style="font-size:10px; color:var(--text-dim); display:block; margin-bottom:8px;">획득 보상:</span>
+    <span class="reward-tag">🔊 예림 AI 음성 #2</span>
+    <span class="reward-tag">📂 MQ-03 잠금 해제</span>`;
+
+  const voiceEl = overlay.querySelector('#voice-text');
+  overlay.querySelector('.voice-log .speaker').textContent = '📻 예림_AI_VOICE_#02.wav';
+  overlay.querySelector('#timer-remain-show').textContent = '';
+
+  overlay.querySelector('button').textContent = '▶▶ MQ-03 진행 — 거울 속의 암호';
+  overlay.querySelector('button').onclick = () => {
+    overlay.classList.remove('show');
+    enterMQ03();
+  };
+
+  const m = Math.floor(state.timerSec / 60).toString().padStart(2, '0');
+  const s = (state.timerSec % 60).toString().padStart(2, '0');
+  overlay.querySelector('#timer-remain-show').textContent = `⏱ 잔여 시간: ${m}:${s}`;
+
+  overlay.classList.add('show');
+  setTimeout(() => typewrite(voiceEl,
+    '"잘했어, 미선아. 이제 Final_Code.zip을 찾아야 해. 하지만 열면... 세상이 뒤집힐 거야."', 30), 500);
+
+  // 음성 로그 #2 해제
+  audioLogs[1].locked = false;
+  renderAudioList();
+}
+
+// ─────────────────────────────────────────────
+// MQ-03 SCENE — 감정 분석 잠금
+// ─────────────────────────────────────────────
+const mq03State = { counts: {}, solved: false, wrongCount: 0 };
+
+const EMOTION_DATA = {
+  sunjin: { name: '임선진', count: 15 },
+  misun:  { name: '미선(나)',  count: 7  },
+  boram:  { name: '최보람', count: 0  },
+  base:   { name: '기준값',   count: 5  }
+};
+const MQ03_ANSWER = '1575';
+
+function enterMQ03() {
+  document.getElementById('mq-badge').textContent = 'MQ-03 | 감정 분석 잠금';
+  ['mq02-window'].forEach(closeWindow);
+
+  document.getElementById('step-tracker').innerHTML = `
+    <div class="step-title">MQ-03 퀘스트 흐름</div>
+    <div class="step-item active" id="r0"><div class="step-check">▶</div>Final_Code.zip 발견</div>
+    <div class="step-item" id="r1"><div class="step-check"></div>메일함 감정 분석 (4명)</div>
+    <div class="step-item" id="r2"><div class="step-check"></div>4자리 암호 입력</div>
+    <div class="step-item" id="r3"><div class="step-check"></div>Final_Code 압축 해제</div>`;
+
+  const area = document.getElementById('desktop-area');
+  const zipIcon = document.createElement('div');
+  zipIcon.className = 'desktop-icon';
+  zipIcon.id = 'zip-icon';
+  zipIcon.style.cssText = 'top:30px; left:520px;';
+  zipIcon.innerHTML = `<div class="icon-img" style="filter:drop-shadow(0 0 8px #ff3355); animation:iconPulse 1.5s ease-in-out infinite">📦</div><div class="icon-label" style="color:var(--red)">Final_Code<br>.zip ⚠</div>`;
+  zipIcon.ondblclick = () => openFinalZip();
+  area.appendChild(zipIcon);
+
+  if (!document.getElementById('mq03-style')) {
+    const style = document.createElement('style');
+    style.id = 'mq03-style';
+    style.textContent = `
+      @keyframes iconPulse { 0%,100%{filter:drop-shadow(0 0 6px #ff3355)} 50%{filter:drop-shadow(0 0 16px #ff3355)} }
+      .profile-card { cursor:pointer; border:1px solid var(--border); padding:10px; transition:border-color 0.2s; background:var(--green-dark); }
+      .profile-card:hover { border-color:var(--green-dim); }
+      .profile-card.done { border-color:var(--green); }
+      .count-badge { display:inline-block; min-width:28px; text-align:center;
+        background:var(--green-dark); border:1px solid var(--green-dim);
+        color:var(--green); font-size:14px; padding:2px 6px; font-family:'VT323',monospace; }
+    `;
+    document.head.appendChild(style);
+  }
+
+  showNotif('📦 Final_Code.zip 발견! 더블클릭해서 열어보세요.', 'red', 6000);
+  setMQ03Step('r0', 'done');
+}
+
+function setMQ03Step(id, status) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.className = `step-item ${status}`;
+  el.querySelector('.step-check').textContent = status === 'done' ? '✓' : status === 'active' ? '▶' : '';
+}
+
+function openFinalZip() {
+  sfxAlert();
+  showGlitch();
+  setTimeout(() => buildMQ03Window(), 400);
+  setMQ03Step('r0', 'done');
+  setMQ03Step('r1', 'active');
+  showNotif('📦 압축 해제 암호가 설정되어 있습니다. 각 메일함에서 "감사"를 검색하세요.', 'amber', 7000);
+}
+
+function buildMQ03Window() {
+  if (document.getElementById('mq03-window')) { openWindow('mq03-window'); return; }
+  const area = document.getElementById('desktop-area');
+  const win = document.createElement('div');
+  win.className = 'window active';
+  win.id = 'mq03-window';
+  win.style.cssText = 'width:640px; top:55px; left:20px;';
+  win.innerHTML = `
+    <div class="window-title" onmousedown="dragStart(event,'mq03-window')">
+      <div class="title-dots">
+        <div class="title-dot dot-close" onclick="closeWindow('mq03-window')"></div>
+        <div class="title-dot dot-min"></div>
+        <div class="title-dot dot-max"></div>
+      </div>
+      <span class="title-text" style="color:var(--red)">📦 Final_Code.zip — 감정 분석 잠금</span>
+    </div>
+    <div class="window-content">
+      <div style="font-size:11px; color:var(--amber); margin-bottom:12px; padding:8px;
+        border:1px solid rgba(255,170,0,0.3); background:rgba(255,170,0,0.05); line-height:1.7;">
+        ⚠ 압축 해제 암호가 설정되어 있습니다.<br>
+        각 인물의 메일함에서 <b style="color:var(--green)">"감사"</b>를 직접 검색해 총 횟수를 확인하세요.<br>
+        <span style="font-size:10px; color:var(--text-dim)">조합 순서: 선진 → 미선 → 보람 → 기준값</span>
+      </div>
+
+      <!-- 프로필 카드 4개 -->
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px;" id="profile-grid">
+        ${buildProfileCard('sunjin','임선진','개발자','💼')}
+        ${buildProfileCard('misun','미선 (나)','보안분석가','🔍')}
+        ${buildProfileCard('boram','최보람','IT기업 본부장','🏢')}
+        ${buildProfileCard('base','기준값','시스템 설정','⚙️')}
+      </div>
+
+      <!-- 암호 입력 -->
+      <div style="border:1px solid var(--border); padding:12px; background:rgba(0,255,136,0.02);">
+        <div style="display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap;">
+          <span style="font-size:11px; color:var(--text-dim)">직접 센 횟수를 순서대로 붙여 입력하세요.</span>
+        </div>
+        <div style="font-size:10px; color:var(--text-dim); margin-bottom:8px;">
+          조합 순서: 선진 횟수 → 미선 횟수 → 보람 횟수 → 기준값
+        </div>
+        <div style="display:flex; gap:8px;">
+          <input id="mq03-pw" placeholder="4자리 암호 입력..." style="
+            flex:1; background:var(--green-dark); border:1px solid var(--green-dim);
+            color:var(--green); padding:8px 12px; font-family:'Share Tech Mono',monospace;
+            font-size:16px; letter-spacing:4px; outline:none;"
+            maxlength="4" onkeydown="if(event.key==='Enter')checkMQ03Answer()">
+          <button class="btn" onclick="checkMQ03Answer()" style="padding:8px 16px;">확인</button>
+        </div>
+        <div id="mq03-msg" style="font-size:10px; color:var(--red); margin-top:5px; height:14px;"></div>
+      </div>
+
+      <div class="progress-row" style="margin-top:10px;">
+        <span class="progress-label">MQ-03 진행</span>
+        <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:25%"></div></div>
+        <span id="progress-pct" style="font-size:10px; color:var(--green)">25%</span>
+      </div>
+    </div>`;
+  area.appendChild(win);
+
+  setTimeout(() => {
+    Object.keys(EMOTION_DATA).forEach(key => {
+      const card = document.getElementById(`pcard-${key}`);
+      if (card) card.onclick = () => { sfxClick(); openMailSearch(key); };
+    });
+  }, 100);
+}
+
+function buildProfileCard(key, name, role, icon) {
+  return `<div class="profile-card" id="pcard-${key}">
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+      <span style="font-size:20px">${icon}</span>
+      <div>
+        <div style="font-size:12px; color:var(--green);">${name}</div>
+        <div style="font-size:10px; color:var(--text-dim);">${role}</div>
+      </div>
+      <span id="badge-${key}" style="margin-left:auto; font-size:10px; color:var(--text-dim);">미검색</span>
+    </div>
+    <div style="font-size:10px; color:var(--text-dim);">클릭 → 메일함 열기</div>
+  </div>`;
+}
+
+// 각 인물 메일함 데이터
+const personMails = {
+  sunjin: {
+    name: '임선진', icon: '💼',
+    all: [
+      { date:'2024.07.02', subj:'프로젝트 진행 공유', body:'선배, 이번 주 일정 공유드립니다. 검토 부탁드려요.' },
+      { date:'2024.08.12', subj:'도움 감사드립니다', body:'선배, 항상 감사해요. 이번 프로젝트도 잘 부탁드려요. 정말 감사합니다.' },
+      { date:'2024.09.03', subj:'버그 수정 완료', body:'도움 주셔서 정말 감사합니다. 덕분에 버그 잡았어요! 감사감사!' },
+      { date:'2024.09.21', subj:'밥 한번 사도 될까요', body:'감사합니다 선배 ㅠㅠ 밥 살게요. 항상 감사해요.' },
+      { date:'2024.10.07', subj:'코드리뷰 감사', body:'코드 리뷰 감사해요. 많이 배웠습니다. 감사합니다 선배!' },
+      { date:'2024.10.22', subj:'회의 자료 공유', body:'오늘 회의 자료 첨부합니다. 확인 부탁드려요.' },
+      { date:'2024.11.05', subj:'오늘도 감사합니다', body:'오늘도 감사합니다 선배. 항상 잘 챙겨주셔서 감사해요. 덕분에 잘 버티고 있어요. 감사합니다.' },
+    ]
+  },
+  misun: {
+    name: '미선 (나)', icon: '🔍',
+    all: [
+      { date:'2024.06.15', subj:'안녕', body:'야 밥 먹었어? 오늘 뭐해.' },
+      { date:'2024.07.19', subj:'야 고마워', body:'야 감사해 ㅋㅋ 네가 없었으면 어쩔 뻔. 진짜 감사.' },
+      { date:'2024.08.30', subj:'주말 잘 보내', body:'이번 주도 수고했어. 쉬어~.' },
+      { date:'2024.09.30', subj:'밥 살게', body:'감사해~ 오늘 밥 사줄게. 감사감사.' },
+      { date:'2024.10.15', subj:'항상 고마워', body:'진짜 감사하다. 항상 내 편이 되어줘서. 감사해 예림아.' },
+      { date:'2024.11.10', subj:'델파이 어때', body:'그거 잘 되가고 있어? 걱정되네.' },
+    ]
+  },
+  boram: {
+    name: '최보람', icon: '🏢',
+    all: [
+      { date:'2024.09.04', subj:'데이터 이전 건', body:'김예림 씨, 데이터 이전 일정 확인 바람.' },
+      { date:'2024.10.11', subj:'계약서 검토 요청', body:'계약서 재검토 요청. 응답 기한 내일까지.' },
+      { date:'2024.11.01', subj:'미팅 일정', body:'이번 주 미팅 일정 조율 요망. 회신 바람.' },
+      { date:'2024.11.15', subj:'최종 안내', body:'최종 협의 내용 수신 확인 바람. 거부 시 후속 조치 있음.' },
+      { date:'2024.11.25', subj:'[기밀] 최종 협의', body:'이 메일은 기록에 남지 않습니다. 델파이 소스코드 전체 양도. 기한은 이번 주 금요일. 거부 시... 알고 계시죠?' },
+    ]
+  },
+  base: {
+    name: '기준값 (시스템)', icon: '⚙️',
+    all: []
+  }
+};
+
+function openMailSearch(key) {
+  const person = personMails[key];
+  const ed = EMOTION_DATA[key];
+
+  let popup = document.getElementById('mailsearch-popup');
+  if (!popup) {
+    popup = document.createElement('div');
+    popup.id = 'mailsearch-popup';
+    popup.className = 'window active';
+    popup.style.cssText = 'width:420px; top:70px; right:20px; z-index:50;';
+    document.getElementById('desktop-area').appendChild(popup);
+  }
+
+  // 기준값은 검색 없이 바로 시스템 안내
+  if (key === 'base') {
+    popup.innerHTML = `
+      <div class="window-title" onmousedown="dragStart(event,'mailsearch-popup')">
+        <div class="title-dots">
+          <div class="title-dot dot-close" onclick="closeWindow('mailsearch-popup')"></div>
+          <div class="title-dot dot-min"></div>
+          <div class="title-dot dot-max"></div>
+        </div>
+        <span class="title-text">⚙️ 시스템 — 기준값</span>
+      </div>
+      <div class="window-content">
+        <div style="background:var(--green-dark); border:1px solid var(--border); padding:12px;
+          font-size:12px; line-height:1.8; margin-bottom:10px;">
+          <div style="color:var(--text-dim); font-size:10px; margin-bottom:6px;">SYSTEM_EMOTION_BASELINE.conf</div>
+          감정 분석 보정 상수 (기준값): <span style="color:var(--amber); font-size:16px; font-family:'VT323',monospace;">5</span><br>
+          <span style="font-size:10px; color:var(--text-dim)">모든 감정 수치는 이 기준값을 기준으로 보정됩니다.</span>
+        </div>
+        <button class="btn" style="width:100%;" onclick="recordCount('base')">확인</button>
+      </div>`;
+    popup.style.display = 'flex';
+    bringToFront('mailsearch-popup');
+    return;
+  }
+
+  popup.innerHTML = `
+    <div class="window-title" onmousedown="dragStart(event,'mailsearch-popup')">
+      <div class="title-dots">
+        <div class="title-dot dot-close" onclick="closeWindow('mailsearch-popup')"></div>
+        <div class="title-dot dot-min"></div>
+        <div class="title-dot dot-max"></div>
+      </div>
+      <span class="title-text">${person.icon} 메일함 — ${person.name}</span>
+    </div>
+    <div class="window-content">
+      <!-- 검색창 -->
+      <div style="display:flex; gap:6px; margin-bottom:10px;">
+        <input id="msearch-input-${key}" placeholder="검색어 입력..."
+          style="flex:1; background:var(--green-dark); border:1px solid var(--green-dim);
+          color:var(--green); padding:6px 10px; font-family:'Share Tech Mono',monospace;
+          font-size:12px; outline:none;"
+          onkeydown="if(event.key==='Enter') runMailSearch('${key}')">
+        <button class="btn" onclick="runMailSearch('${key}')">검색</button>
+        <button class="btn" onclick="clearMailSearch('${key}')">초기화</button>
+      </div>
+
+      <!-- 메일 목록 -->
+      <div id="msearch-list-${key}" style="display:flex; flex-direction:column; gap:4px;
+        max-height:200px; overflow-y:scroll; scrollbar-width:thin;
+        scrollbar-color:var(--green-dim) var(--bg);
+        padding-right:4px;"></div>
+
+      <!-- 검색 결과 카운트 -->
+      <div id="msearch-result-${key}" style="margin-top:8px; padding:8px;
+        background:var(--green-dark); border:1px solid var(--border); font-size:12px;
+        display:none;"></div>
+
+      <button class="btn" id="msearch-confirm-${key}" style="margin-top:8px; width:100%; display:none;"
+        onclick="recordCount('${key}')">확인</button>
+    </div>`;
+
+  popup.style.display = 'flex';
+  bringToFront('mailsearch-popup');
+
+  // 기본 목록 렌더
+  renderPersonMails(key, '');
+}
+
+function renderPersonMails(key, query) {
+  const person = personMails[key];
+  const list = document.getElementById(`msearch-list-${key}`);
+  if (!list) return;
+
+  const filtered = query
+    ? person.all.filter(m => m.subj.includes(query) || m.body.includes(query))
+    : person.all;
+
+  if (filtered.length === 0) {
+    list.innerHTML = `<div style="font-size:11px; color:var(--text-dim); padding:8px; text-align:center;">검색 결과 없음</div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(m => {
+    return `<div style="padding:7px 8px; background:var(--green-dark); border:1px solid var(--border); font-size:11px;">
+      <div style="display:flex; justify-content:space-between; margin-bottom:3px;">
+        <span style="color:var(--green);">${m.subj}</span>
+        <span style="color:var(--text-dim); font-size:10px;">${m.date}</span>
+      </div>
+      <div style="color:var(--text-dim); font-size:10px; line-height:1.5;">${m.body}</div>
+    </div>`;
+  }).join('');
+}
+
+function runMailSearch(key) {
+  const input = document.getElementById(`msearch-input-${key}`);
+  if (!input) return;
+  const query = input.value.trim();
+  sfxClick();
+  renderPersonMails(key, query);
+
+  const resultEl = document.getElementById(`msearch-result-${key}`);
+  const confirmBtn = document.getElementById(`msearch-confirm-${key}`);
+
+  if (query === '감사') {
+    resultEl.style.display = 'none'; // 건수 표시 없음
+    confirmBtn.style.display = 'block';
+    confirmBtn.textContent = '확인';
+  } else if (query) {
+    resultEl.style.display = 'none';
+    confirmBtn.style.display = 'none';
+  } else {
+    resultEl.style.display = 'none';
+    confirmBtn.style.display = 'none';
+  }
+}
+
+function clearMailSearch(key) {
+  const input = document.getElementById(`msearch-input-${key}`);
+  if (input) input.value = '';
+  renderPersonMails(key, '');
+  const resultEl = document.getElementById(`msearch-result-${key}`);
+  const confirmBtn = document.getElementById(`msearch-confirm-${key}`);
+  if (resultEl) resultEl.style.display = 'none';
+  if (confirmBtn) confirmBtn.style.display = 'none';
+}
+
+function recordCount(key) {
+  sfxClick();
+
+  // 배지만 '확인됨'으로 표시 — 숫자는 기록 안 함
+  const badge = document.getElementById(`badge-${key}`);
+  if (badge) { badge.textContent = '확인됨'; badge.style.color = 'var(--green)'; }
+  const card = document.getElementById(`pcard-${key}`);
+  if (card) card.classList.add('done');
+
+  closeWindow('mailsearch-popup');
+
+  const confirmed = document.querySelectorAll('.profile-card.done').length;
+  showNotif(`📬 ${EMOTION_DATA[key].name} 메일함 확인 완료 (${confirmed}/4)`, 'green', 3000);
+
+  if (confirmed === 4) {
+    setMQ03Step('r1', 'done');
+    setMQ03Step('r2', 'active');
+    document.getElementById('progress-fill').style.width = '60%';
+    document.getElementById('progress-pct').textContent = '60%';
+    showNotif('✅ 4명 확인 완료. 직접 센 횟수를 조합해 암호를 입력하세요.', 'amber', 6000);
+  } else {
+    document.getElementById('progress-fill').style.width = (25 + confirmed * 9) + '%';
+    document.getElementById('progress-pct').textContent = (25 + confirmed * 9) + '%';
+  }
+}
+
+function checkMQ03Answer() {
+  const val = document.getElementById('mq03-pw').value.trim();
+  const msg = document.getElementById('mq03-msg');
+
+  if (val === MQ03_ANSWER) {
+    sfxSuccess();
+    document.getElementById('desktop-area').classList.remove('mirror');
+    document.getElementById('mq03-pw').style.borderColor = 'var(--green)';
+    document.getElementById('mq03-pw').disabled = true;
+    msg.style.color = 'var(--green)';
+    msg.textContent = '✓ 압축 해제 성공';
+    setMQ03Step('r2', 'done');
+    setMQ03Step('r3', 'active');
+    document.getElementById('progress-fill').style.width = '100%';
+    document.getElementById('progress-pct').textContent = '100%';
+    showNotif('🔓 거울 모드 해제 + Final_Code.zip 압축 해제 완료!', 'green', 5000);
+    setTimeout(() => showMQ03Success(), 900);
+  } else {
+    mq03State.wrongCount++;
+    sfxError();
+    document.getElementById('mq03-pw').style.animation = 'none';
+    setTimeout(() => {
+      document.getElementById('mq03-pw').style.animation = '';
+      document.getElementById('mq03-pw').classList.add('error');
+      setTimeout(() => document.getElementById('mq03-pw').classList.remove('error'), 400);
+    }, 10);
+    showGlitch();
+    if (mq03State.wrongCount >= 3) {
+      msg.textContent = `✗ 3회 오답 — 거울 모드 고착. 힌트: 선진12·미선8·보람0·기준5`;
+    } else {
+      msg.textContent = `✗ 오답 (${mq03State.wrongCount}/3) — 4명의 횟수를 순서대로 붙여 입력하세요`;
+    }
+  }
+  document.getElementById('mq03-pw').value = '';
+}
+
+function showMQ03Success() {
+  setMQ03Step('r3', 'done');
+
+  // 비리장부 파일 아이콘 등장
+  const area = document.getElementById('desktop-area');
+  const ledgerIcon = document.createElement('div');
+  ledgerIcon.className = 'desktop-icon';
+  ledgerIcon.style.cssText = 'top:160px; left:20px;';
+  ledgerIcon.innerHTML = `<div class="icon-img" style="filter:drop-shadow(0 0 8px var(--amber))">📋</div><div class="icon-label" style="color:var(--amber)">비리장부<br>.dat</div>`;
+  ledgerIcon.ondblclick = () => openLedgerFile();
+  area.appendChild(ledgerIcon);
+
+  // 단서 수집 창 아이콘
+  const clueIcon = document.createElement('div');
+  clueIcon.className = 'desktop-icon';
+  clueIcon.id = 'clue-icon';
+  clueIcon.style.cssText = 'top:160px; left:120px;';
+  clueIcon.innerHTML = `<div class="icon-img" style="filter:drop-shadow(0 0 6px var(--blue))">🗃️</div><div class="icon-label" style="color:#00aaff">수집된<br>단서</div>`;
+  clueIcon.ondblclick = () => openClueWindow();
+  area.appendChild(clueIcon);
+
+  const overlay = document.getElementById('success-overlay');
+  overlay.querySelector('.success-icon').textContent = '📜';
+  overlay.querySelector('.success-title').textContent = '최후 코드 해제 완료';
+  overlay.querySelector('.success-msg').textContent =
+    '예림의 유언 음성과 보람 비리 장부 데이터를 획득했습니다.\n이제 최후의 선택만 남았습니다.';
+
+  overlay.querySelector('.voice-log .speaker').textContent = '📻 예림_AI_VOICE_#03.wav';
+  const voiceEl = overlay.querySelector('#voice-text');
+  voiceEl.textContent = '';
+
+  overlay.querySelector('.reward-tag').parentNode.innerHTML = `
+    <span style="font-size:10px; color:var(--text-dim); display:block; margin-bottom:8px;">획득 보상:</span>
+    <span class="reward-tag">📜 예림의 진짜 유언</span>
+    <span class="reward-tag">📋 비리장부.dat</span>
+    <span class="reward-tag">🗃️ 수집된 단서</span>
+    <span class="reward-tag">🔓 MQ-04 잠금 해제</span>`;
+
+  const m = Math.floor(state.timerSec / 60).toString().padStart(2, '0');
+  const s = (state.timerSec % 60).toString().padStart(2, '0');
+  overlay.querySelector('#timer-remain-show').textContent = `⏱ 잔여 시간: ${m}:${s}`;
+
+  overlay.querySelector('button').textContent = '▶▶ MQ-04 진행 — 최후의 선택';
+  overlay.querySelector('button').onclick = () => {
+    overlay.classList.remove('show');
+    enterMQ04();
+  };
+
+  overlay.classList.add('show');
+  setTimeout(() => typewrite(voiceEl,
+    '"미선아... 비리 장부 안에 날짜별 지시 내역이 있어. 누가 언제 뭘 시켰는지 전부 기록돼 있거든. 그 사람 직원 ID도 같이 적혀 있어. 탈출하기 전에 꼭 확인해."', 30), 500);
+
+  audioLogs[2].locked = false;
+  renderAudioList();
+}
+
+// ─────────────────────────────────────────────
+// 비리장부 파일 + 단서 수집 창
+// ─────────────────────────────────────────────
+function openLedgerFile() {
+  if (document.getElementById('ledger-window')) { openWindow('ledger-window'); return; }
+  sfxOpen();
+  const area = document.getElementById('desktop-area');
+  const win = document.createElement('div');
+  win.className = 'window active';
+  win.id = 'ledger-window';
+  win.style.cssText = 'width:500px; top:70px; right:20px; z-index:30;';
+  win.innerHTML = `
+    <div class="window-title" onmousedown="dragStart(event,'ledger-window')">
+      <div class="title-dots">
+        <div class="title-dot dot-close" onclick="closeWindow('ledger-window')"></div>
+        <div class="title-dot dot-min"></div>
+        <div class="title-dot dot-max"></div>
+      </div>
+      <span class="title-text" style="color:var(--amber)">📋 비리장부.dat — 복호화 완료</span>
+    </div>
+    <div class="window-content">
+      <div style="font-size:10px; color:var(--amber); margin-bottom:10px; padding:6px;
+        border:1px solid rgba(255,170,0,0.3); background:rgba(255,170,0,0.05);">
+        ⚠ 예림이 암호화하여 숨겨둔 내부 문서. Final_Code.zip 해제 후 복구됨.
+      </div>
+      <pre style="font-size:11px; line-height:1.9; color:var(--text); white-space:pre-wrap;
+        background:var(--green-dark); border:1px solid var(--border); padding:12px;">델파이 기술 탈취 지시 내역
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+작성자  : 김예림
+작성일  : 2024.11.27  (사망 전날)
+목적    : 증거 보전
+
+──────────────────────────────────────────
+날짜          지시 내용                    지시자
+──────────────────────────────────────────
+2024.09.04   델파이 알고리즘 변조 지시     최보람
+2024.09.18   원본 소스코드 접근 차단       최보람
+2024.10.22   예림 팀 서버 권한 회수 검토   최보람
+2024.11.01   기술 양도 계약 강요           최보람
+2024.11.25   고소 협박 / 메일 발송         최보람
+2024.11.28   서버 접근 차단 최종 지시      최보람
+──────────────────────────────────────────
+
+담당자 직원 정보
+──────────────────────────────────────────
+성명    : 최보람
+직책    : IT기업 본부장
+<span style="color:var(--amber)">직원 ID : BORAM_ADMIN</span>
+부서    : 전략기획본부
+입사    : 2019.03.11
+──────────────────────────────────────────
+
+* 본 문서는 법적 증거 효력을 가집니다.
+* 검찰 제출용으로 암호화 보관하였습니다.</pre>
+    </div>`;
+  area.appendChild(win);
+}
+
+function openClueWindow() {
+  if (document.getElementById('clue-window')) { openWindow('clue-window'); return; }
+  sfxOpen();
+  const area = document.getElementById('desktop-area');
+  const win = document.createElement('div');
+  win.className = 'window active';
+  win.id = 'clue-window';
+  win.style.cssText = 'width:460px; top:70px; left:30px; z-index:30;';
+  win.innerHTML = `
+    <div class="window-title" onmousedown="dragStart(event,'clue-window')">
+      <div class="title-dots">
+        <div class="title-dot dot-close" onclick="closeWindow('clue-window')"></div>
+        <div class="title-dot dot-min"></div>
+        <div class="title-dot dot-max"></div>
+      </div>
+      <span class="title-text" style="color:#00aaff">🗃️ 수집된 단서 — misun의 수사 노트</span>
+    </div>
+    <div class="window-content">
+      <div style="font-size:10px; color:var(--text-dim); margin-bottom:10px;">
+        지금까지 확보한 단서 목록입니다. 탈출 터미널 입력 전 참고하세요.
+      </div>
+      <div style="display:flex; flex-direction:column; gap:8px; font-size:11px; line-height:1.8;">
+
+        <div style="border-left:2px solid var(--green); padding:8px 10px; background:rgba(0,255,136,0.03);">
+          <div style="color:var(--green); margin-bottom:3px;">📧 MQ-01 — 예림의 마지막 메일</div>
+          <div style="color:var(--text-dim)">예림이 남긴 서버 접속 힌트. 비밀번호: 마라탕1단계 (첫날 밤 결제 내역)</div>
+        </div>
+
+        <div style="border-left:2px solid var(--amber); padding:8px 10px; background:rgba(255,170,0,0.03);">
+          <div style="color:var(--amber); margin-bottom:3px;">📊 MQ-02 — 보람 법인카드 결제 내역</div>
+          <div style="color:var(--text-dim)">21:10 카페 결제 승인번호: 9921-BR-2841</div>
+          <div style="color:var(--text-dim)">음성 #2: 승인번호 앞 두 자리 99 = 예약 결제 (현장 부재 가능)</div>
+        </div>
+
+        <div style="border-left:2px solid var(--amber); padding:8px 10px; background:rgba(255,170,0,0.03);">
+          <div style="color:var(--amber); margin-bottom:3px;">📹 MQ-02 — CCTV 정지 로그</div>
+          <div style="color:var(--text-dim)">21:05:03 B3 전 구역 수동 중단 → 21:30:22 자동 복구</div>
+          <div style="color:var(--text-dim)">조작자 ID: BORAM_ADMIN</div>
+        </div>
+
+        <div style="border-left:2px solid var(--amber); padding:8px 10px; background:rgba(255,170,0,0.03);">
+          <div style="color:var(--amber); margin-bottom:3px;">💬 MQ-02 — 선진 메신저 로그</div>
+          <div style="color:var(--text-dim)">21:14 선진: "CCTV가 갑자기 꺼졌어요. B3 전체가."</div>
+          <div style="color:var(--text-dim)">21:15 예림 마지막 응답. 이후 23회 발신 미확인.</div>
+        </div>
+
+        <div style="border-left:2px solid #00aaff; padding:8px 10px; background:rgba(0,170,255,0.03);">
+          <div style="color:#00aaff; margin-bottom:3px;">📦 MQ-03 — Final_Code.zip / 감정 분석</div>
+          <div style="color:var(--text-dim)">선진 15건 / 미선 7건 / 보람 0건 / 기준값 5 → 암호: 1575</div>
+          <div style="color:var(--text-dim)">보람 메일: 위협·압박 언어 다수. '감사' 0건.</div>
+        </div>
+
+        <div style="border-left:2px solid #00aaff; padding:8px 10px; background:rgba(0,170,255,0.03);">
+          <div style="color:#00aaff; margin-bottom:3px;">📋 MQ-03 — 비리장부.dat</div>
+          <div style="color:var(--text-dim)">최보람의 델파이 탈취 지시 내역 전체 기록.</div>
+          <div style="color:var(--text-dim)">직원 ID 확인: <span style="color:var(--amber)">비리장부 파일 참조</span></div>
+        </div>
+
+        <div style="border-left:2px solid var(--red); padding:8px 10px; background:rgba(255,51,85,0.03);">
+          <div style="color:var(--red); margin-bottom:3px;">⚠ MQ-04 — 보람의 협박 메시지</div>
+          <div style="color:var(--text-dim)">선진에게 허위 자백 강요. 선진은 피해자.</div>
+        </div>
+
+      </div>
+    </div>`;
+  area.appendChild(win);
+}
+
+
+function enterMQ04() {
+  document.getElementById('mq-badge').textContent = 'MQ-04 | 최후의 선택';
+  closeWindow('mq03-window');
+
+  document.getElementById('step-tracker').innerHTML = `
+    <div class="step-title">MQ-04 퀘스트 흐름</div>
+    <div class="step-item active" id="t0"><div class="step-check">▶</div>협박 메시지 확인</div>
+    <div class="step-item" id="t1"><div class="step-check"></div>탈출 터미널 접속</div>
+    <div class="step-item" id="t2"><div class="step-check"></div>가스라이팅 메시지 확인</div>
+    <div class="step-item" id="t3"><div class="step-check"></div>진범 ID 입력</div>`;
+
+  // 협박 메신저 팝업 먼저 표시
+  showBlackmailPopup();
+}
+
+function showBlackmailPopup() {
+  const area = document.getElementById('desktop-area');
+  const popup = document.createElement('div');
+  popup.id = 'blackmail-popup';
+  popup.className = 'window active';
+  popup.style.cssText = 'width:500px; top:70px; left:50%; transform:translateX(-50%); z-index:100;';
+
+  popup.innerHTML = `
+    <div class="window-title">
+      <div class="title-dots">
+        <div class="title-dot dot-close" onclick="closBlackmailAndStart()"></div>
+        <div class="title-dot" style="background:#330011;"></div>
+        <div class="title-dot" style="background:#330011;"></div>
+      </div>
+      <span class="title-text" style="color:var(--red);">⚠ 복구된 삭제 파일 — 보람↔선진_메신저_[DELETED]</span>
+    </div>
+    <div class="window-content">
+      <div style="font-size:10px; color:var(--red); margin-bottom:10px; padding:6px;
+        border:1px solid rgba(255,51,85,0.3); background:rgba(255,51,85,0.05); letter-spacing:1px;">
+        ⚠ 이 파일은 사건 당일 삭제되었으나 서버 캐시에서 부분 복구되었습니다
+      </div>
+      <div style="font-size:12px; line-height:2; white-space:pre-wrap; color:var(--text);
+        background:var(--green-dark); border:1px solid var(--border); padding:12px;" id="blackmail-text"></div>
+      <div style="margin-top:12px; text-align:right;">
+        <button class="btn" id="blackmail-confirm" style="display:none; padding:8px 20px;"
+          onclick="closBlackmailAndStart()">확인 — 탈출 터미널 접속 ▶</button>
+      </div>
+    </div>`;
+  area.appendChild(popup);
+  bringToFront('blackmail-popup');
+
+  const log = `보람 → 선진  [2024.11.28  21:22]
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+보람: 선진 씨, 지금 어디야.
+
+선진: ...집이요.
+
+보람: 거짓말하지 마. 아까 B3에 있었잖아.
+     CCTV 다 봤어.
+
+선진: 저는 그냥 선배가 걱정돼서—
+
+보람: 걱정? 회사 기밀 유출 현장에 있었던 거잖아.
+     공범으로 엮이고 싶어?
+
+선진: 저는 아무것도 안 했어요.
+
+보람: 증거는 내가 만들면 돼.
+     선진 씨 노트북에서 예림 파일 백업한 거
+     내가 다 캡처해뒀거든.
+     검찰에 넘기면 선진 씨도 같이 구속이야.
+
+선진: ...그게 무슨 말이에요.
+
+보람: 간단해. 선진 씨가 예림한테 접근해서
+     서버 접근 권한 빼낸 거라고 진술하면
+     나는 이 캡처 파일 안 쓸게.
+     미선 씨가 서버에서 탈출하기 전에
+     영상통화 하나만 하면 돼.
+     본인이 범인이라고.
+
+선진: ...
+
+보람: 5분 줄게.
+
+[선진 21:31 수신 확인 — 이후 답장 없음]
+[선진, 21:36 영상통화 발신 기록 있음]`;
+
+  // 타이프라이터로 대화 출력
+  const textEl = popup.querySelector('#blackmail-text');
+  typewrite(textEl, log, 18, () => {
+    popup.querySelector('#blackmail-confirm').style.display = 'inline-block';
+    setMQ04Step('t0', 'done');
+    setMQ04Step('t1', 'active');
+  });
+}
+
+function closBlackmailAndStart() {
+  const popup = document.getElementById('blackmail-popup');
+  if (popup) popup.remove();
+
+  // 이제 터미널 아이콘 등장
+  const area = document.getElementById('desktop-area');
+  const termIcon = document.createElement('div');
+  termIcon.className = 'desktop-icon';
+  termIcon.style.cssText = 'top:30px; left:620px;';
+  termIcon.innerHTML = `<div class="icon-img" style="filter:drop-shadow(0 0 8px var(--green)); animation:iconPulse2 1s ease-in-out infinite">🖥️</div><div class="icon-label" style="color:var(--green)">탈출<br>터미널</div>`;
+  termIcon.ondblclick = () => openMQ04Terminal();
+  area.appendChild(termIcon);
+
+  if (!document.getElementById('iconPulse2-style')) {
+    const s = document.createElement('style');
+    s.id = 'iconPulse2-style';
+    s.textContent = `@keyframes iconPulse2 { 0%,100%{filter:drop-shadow(0 0 6px var(--green))} 50%{filter:drop-shadow(0 0 18px var(--green))} }`;
+    document.head.appendChild(s);
+  }
+  showNotif('🖥️ 탈출 터미널이 활성화되었습니다. 더블클릭하여 접속하세요.', 'green', 6000);
+}
+
+function openMQ04Terminal() {
+  if (document.getElementById('mq04-window')) { openWindow('mq04-window'); return; }
+  setMQ04Step('t1', 'done');
+  setMQ04Step('t2', 'active');
+  buildMQ04Window();
+}
+
+function setMQ04Step(id, status) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.className = `step-item ${status}`;
+  el.querySelector('.step-check').textContent = status === 'done' ? '✓' : status === 'active' ? '▶' : '';
+}
+
+function buildMQ04Window() {
+  const area = document.getElementById('desktop-area');
+  const win = document.createElement('div');
+  win.className = 'window active';
+  win.id = 'mq04-window';
+  win.style.cssText = 'width:560px; top:55px; left:30px;';
+
+  win.innerHTML = `
+    <div class="window-title" onmousedown="dragStart(event,'mq04-window')">
+      <div class="title-dots">
+        <div class="title-dot dot-close" onclick="closeWindow('mq04-window')"></div>
+        <div class="title-dot dot-min"></div>
+        <div class="title-dot dot-max"></div>
+      </div>
+      <span class="title-text" style="color:var(--green)">🖥️ SERVER_LOGOUT_TERMINAL — 탈출 프로토콜</span>
+    </div>
+    <div class="window-content">
+
+      <!-- 긴급 메시지 섹션 -->
+      <div id="mq04-gaslighting" style="margin-bottom:14px;">
+        <div style="font-size:11px; color:var(--amber); margin-bottom:8px; letter-spacing:1px;">⚠ 탈출 전 수신된 긴급 메시지</div>
+        <div style="display:flex; gap:8px;">
+          <div id="video-sunjin" style="flex:1; border:1px solid var(--border); padding:10px;
+            background:var(--green-dark); cursor:pointer; transition:border-color 0.2s;"
+            onclick="playGaslight('sunjin')"
+            onmouseenter="this.style.borderColor='var(--green-dim)'"
+            onmouseleave="this.style.borderColor='var(--border)'">
+            <div style="font-size:10px; color:var(--text-dim); margin-bottom:6px;">📹 영상통화 — 임선진</div>
+            <div id="sunjin-msg" style="font-size:12px; color:var(--text); line-height:1.6;">▶ 클릭하여 재생</div>
+          </div>
+          <div id="video-boram" style="flex:1; border:1px solid var(--border); padding:10px;
+            background:var(--green-dark); cursor:pointer; transition:border-color 0.2s;"
+            onclick="playGaslight('boram')"
+            onmouseenter="this.style.borderColor='var(--green-dim)'"
+            onmouseleave="this.style.borderColor='var(--border)'">
+            <div style="font-size:10px; color:var(--text-dim); margin-bottom:6px;">📩 긴급 메시지 — 최보람</div>
+            <div id="boram-msg" style="font-size:12px; color:var(--text); line-height:1.6;">▶ 클릭하여 열기</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ID 직접 입력 -->
+      <div style="border:1px solid var(--green-dim); padding:12px; background:rgba(0,255,136,0.03);">
+        <div style="font-size:11px; color:var(--text-dim); margin-bottom:4px;">
+          🔐 진범의 직원 ID를 입력해야 서버 로그아웃이 허용됩니다
+        </div>
+        <div style="font-size:10px; color:var(--text-dim); margin-bottom:10px; opacity:0.6;">
+          지금까지 수집한 단서 파일에서 직원 ID를 확인하세요
+        </div>
+        <div style="display:flex; gap:8px;">
+          <input id="final-id-input" placeholder="직원 ID 입력..." autocomplete="off"
+            style="flex:1; background:var(--green-dark); border:1px solid var(--green-dim);
+            color:var(--green); padding:9px 12px; font-family:'Share Tech Mono',monospace;
+            font-size:15px; letter-spacing:3px; outline:none; text-transform:uppercase;"
+            onkeydown="if(event.key==='Enter') submitFinalID()">
+          <button class="btn" onclick="submitFinalID()" style="padding:9px 18px; font-size:12px;">
+            입력
+          </button>
+        </div>
+        <div id="mq04-msg" style="font-size:11px; color:var(--red); margin-top:6px; min-height:16px;"></div>
+      </div>
+
+      <div class="progress-row" style="margin-top:10px;">
+        <span class="progress-label">MQ-04 진행</span>
+        <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:33%"></div></div>
+        <span id="progress-pct" style="font-size:10px; color:var(--green)">33%</span>
+      </div>
+    </div>`;
+  area.appendChild(win);
+}
+
+const gaslightPlayed = { sunjin: false, boram: false };
+
+function playGaslight(who) {
+  sfxClick();
+  gaslightPlayed[who] = true;
+  if (who === 'sunjin') {
+    document.getElementById('sunjin-msg').innerHTML =
+      `<span style="color:var(--amber)">[임선진 영상통화 — 21:36]</span><br><br>
+      "미선 씨... 저 지금 어쩔 수 없어요.<br>
+      보람 본부장이 저한테 이렇게 말하라고 했어요.<br><br>
+      그날 밤... 제가 예림 선배 만났고,<br>
+      제가 범인이라고.<br><br>
+      <span style='color:var(--text-dim); font-size:11px;'>
+      [21:36:44 — 선진, 화면 밖을 힐끗 봄]<br>
+      [이후 통화 일방적으로 종료됨]</span>"`;
+    document.getElementById('video-sunjin').style.borderColor = 'var(--amber)';
+  } else {
+    document.getElementById('boram-msg').innerHTML =
+      `<span style="color:var(--red)">[최보람 긴급 메시지 — 21:38]</span><br><br>
+      "미선 씨, 방금 선진이 영상통화 봤죠?<br>
+      선진이 스스로 자백한 겁니다.<br><br>
+      제 카드 결제는 예약이 된 건데 무슨 죄가 있나요.<br>
+      CCTV도 그날 시스템 점검이었고요.<br><br>
+      선진 ID를 입력하세요. 그게 진실입니다."`;
+    document.getElementById('video-boram').style.borderColor = 'var(--red)';
+  }
+
+  if (gaslightPlayed.sunjin && gaslightPlayed.boram) {
+    setMQ04Step('t2', 'done');
+    setMQ04Step('t3', 'active');
+    document.getElementById('progress-fill').style.width = '66%';
+    document.getElementById('progress-pct').textContent = '66%';
+  }
+}
+
+function submitFinalID() {
+  const input = document.getElementById('final-id-input');
+  const val = input.value.trim().toUpperCase();
+  const msg = document.getElementById('mq04-msg');
+
+  if (val === 'BORAM_ADMIN') {
+    sfxSuccess();
+    setMQ04Step('t3', 'done');
+    document.getElementById('progress-fill').style.width = '100%';
+    document.getElementById('progress-pct').textContent = '100%';
+    input.disabled = true;
+    input.style.borderColor = 'var(--green)';
+    showFinalEnding();
+  } else if (val === 'SUNJIN_DEV') {
+    sfxError();
+    showGlitch();
+    input.value = '';
+    input.style.borderColor = 'var(--red)';
+    setTimeout(() => input.style.borderColor = 'var(--green-dim)', 800);
+    msg.textContent = '"당신도 속았군요." — 선진은 피해자입니다. 단서를 다시 확인하세요.';
+    setTimeout(() => showBadEndingA(), 2000);
+  } else if (val === '') {
+    msg.textContent = 'ID를 입력하세요.';
+  } else {
+    sfxError();
+    input.value = '';
+    input.style.borderColor = 'var(--red)';
+    setTimeout(() => input.style.borderColor = 'var(--green-dim)', 600);
+    msg.textContent = `'${val}' — 존재하지 않는 직원 ID입니다.`;
+  }
+}
+
+function showFinalEnding() {
+  state.timerRunning = false;
+  // BGM 페이드아웃
+  if (masterGain) masterGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 2);
+
+  // 잔여 시간 기록
+  const mLeft = Math.floor(state.timerSec / 60).toString().padStart(2,'0');
+  const sLeft = (state.timerSec % 60).toString().padStart(2,'0');
+
+  // 기존 성공 오버레이 숨김
+  document.getElementById('success-overlay').classList.remove('show');
+
+  // ── 단계 1: 증거 전송 터미널 ──────────────────
+  const phase1 = document.createElement('div');
+  phase1.id = 'ending-phase1';
+  phase1.style.cssText = `position:fixed; inset:0; background:var(--bg); z-index:2000;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0;`;
+  phase1.innerHTML = `
+    <div style="width:560px;">
+      <div style="font-family:'VT323',monospace; font-size:22px; color:var(--green);
+        letter-spacing:4px; margin-bottom:20px; text-shadow:0 0 10px var(--green);">
+        SERVER_LOGOUT_TERMINAL
+      </div>
+      <div id="terminal-log" style="font-size:12px; line-height:2.1; color:var(--text-dim);
+        height:320px; overflow:hidden; border:1px solid var(--border);
+        background:var(--panel); padding:14px; font-family:'Share Tech Mono',monospace;"></div>
+      <div style="margin-top:14px; display:flex; align-items:center; gap:10px;">
+        <div style="flex:1; height:3px; background:var(--border); position:relative; overflow:hidden;">
+          <div id="send-bar" style="position:absolute; left:0; top:0; bottom:0; width:0%;
+            background:var(--green); box-shadow:0 0 8px var(--green); transition:none;"></div>
+        </div>
+        <span id="send-pct" style="font-size:11px; color:var(--green); min-width:35px;">0%</span>
+      </div>
+    </div>`;
+  document.body.appendChild(phase1);
+
+  const termLog = document.getElementById('terminal-log');
+  const lines = [
+    { text: '> IDENTITY CONFIRMED: BORAM_ADMIN', delay: 0,    color: 'var(--green)' },
+    { text: '> 서버 로그아웃 프로토콜 시작...', delay: 700,  color: 'var(--text)' },
+    { text: '> 비리장부.dat 암호화 패키징 중...', delay: 1500, color: 'var(--text)' },
+    { text: '> CCTV_정지로그.log 첨부 완료', delay: 2200, color: 'var(--text)' },
+    { text: '> 결제내역.xlsx 첨부 완료', delay: 2900, color: 'var(--text)' },
+    { text: '> 선진_메신저로그.txt 첨부 완료', delay: 3500, color: 'var(--text)' },
+    { text: '> 감정분석_보람_0건.json 첨부 완료', delay: 4100, color: 'var(--text)' },
+    { text: '> [경찰청 사이버범죄수사대] 전송 시작...', delay: 4900, color: 'var(--amber)' },
+    { text: '> 전송률 ██████████████ 100%', delay: 6800, color: 'var(--amber)' },
+    { text: '> [확인] 수신 완료 — 2024.11.29  02:41:08', delay: 7600, color: 'var(--green)' },
+    { text: '> 서버 삭제 카운트다운 해제됨', delay: 8400, color: 'var(--green)' },
+    { text: '> 미선, 서버에서 탈출합니다...', delay: 9200, color: 'var(--green)' },
+    { text: '> LOGOUT COMPLETE ■', delay: 10200, color: 'var(--green)' },
+  ];
+
+  lines.forEach(({ text, delay, color }) => {
+    setTimeout(() => {
+      if (!document.getElementById('terminal-log')) return;
+      const row = document.createElement('div');
+      row.style.color = color;
+      row.textContent = text;
+      termLog.appendChild(row);
+      termLog.scrollTop = termLog.scrollHeight;
+      sfxTypeKey();
+      // 프로그레스 바
+      const idx = lines.findIndex(l => l.text === text);
+      const pct = Math.round(((idx + 1) / lines.length) * 100);
+      document.getElementById('send-bar').style.transition = 'width 0.6s ease';
+      document.getElementById('send-bar').style.width = pct + '%';
+      document.getElementById('send-pct').textContent = pct + '%';
+    }, delay);
+  });
+
+  // 10.5초 후 2단계로 전환
+  setTimeout(() => {
+    phase1.style.transition = 'opacity 0.8s';
+    phase1.style.opacity = '0';
+    setTimeout(() => { phase1.remove(); showEndingPhase2(mLeft, sLeft); }, 800);
+  }, 11200);
+}
+
+// ── 단계 2: 뉴스 속보 영상 ─────────────────────
+function showEndingPhase2(mLeft, sLeft) {
+  const phase2 = document.createElement('div');
+  phase2.id = 'ending-phase2';
+  phase2.style.cssText = `position:fixed; inset:0; background:#000; z-index:2000;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    opacity:0; transition:opacity 0.8s;`;
+
+  phase2.innerHTML = `
+    <!-- TV 프레임 -->
+    <div id="tv-frame" style="width:720px; background:#0a0a0a; border:3px solid #222;
+      box-shadow:0 0 60px rgba(0,0,0,0.8); position:relative; overflow:hidden;">
+
+      <!-- TV 노이즈 오버레이 -->
+      <canvas id="tv-noise" width="720" height="405"
+        style="position:absolute; inset:0; opacity:0.04; pointer-events:none; z-index:10;"></canvas>
+
+      <!-- 스캔라인 -->
+      <div style="position:absolute; inset:0; background:repeating-linear-gradient(
+        0deg, transparent, transparent 3px, rgba(0,0,0,0.12) 3px, rgba(0,0,0,0.12) 4px);
+        pointer-events:none; z-index:11;"></div>
+
+      <!-- 뉴스 헤더 바 -->
+      <div style="background:#cc0000; padding:6px 16px; display:flex; align-items:center; gap:12px;">
+        <span style="font-family:'VT323',monospace; font-size:22px; color:#fff;
+          letter-spacing:3px; text-shadow:1px 1px 0 #900;">KBC 뉴스</span>
+        <span style="font-size:10px; color:#ffcccc; letter-spacing:2px;">BREAKING NEWS</span>
+        <span id="news-time" style="margin-left:auto; font-size:11px; color:#ffaaaa;
+          font-family:'Share Tech Mono',monospace;"></span>
+      </div>
+
+      <!-- 메인 영상 영역 (CSS 연출) -->
+      <div style="background:#111; height:280px; position:relative; overflow:hidden;"
+        id="news-video-area">
+
+        <!-- 배경 — 법원 건물 실루엣 -->
+        <div style="position:absolute; bottom:0; left:0; right:0; height:160px;">
+          <svg viewBox="0 0 720 160" xmlns="http://www.w3.org/2000/svg" style="width:100%; height:100%;">
+            <!-- 하늘 그라데이션 -->
+            <defs>
+              <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#0a0a1a"/>
+                <stop offset="100%" stop-color="#1a1a2e"/>
+              </linearGradient>
+              <linearGradient id="buildingGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#1a1a2e"/>
+                <stop offset="100%" stop-color="#0d0d1a"/>
+              </linearGradient>
+            </defs>
+            <rect width="720" height="160" fill="url(#skyGrad)"/>
+            <!-- 건물들 -->
+            <rect x="0" y="60" width="120" height="100" fill="url(#buildingGrad)"/>
+            <rect x="130" y="40" width="80" height="120" fill="url(#buildingGrad)"/>
+            <rect x="220" y="20" width="140" height="140" fill="url(#buildingGrad)"/>
+            <rect x="370" y="50" width="90" height="110" fill="url(#buildingGrad)"/>
+            <rect x="470" y="30" width="110" height="130" fill="url(#buildingGrad)"/>
+            <rect x="590" y="55" width="130" height="105" fill="url(#buildingGrad)"/>
+            <!-- 창문 불빛 -->
+            <rect x="235" y="35" width="8" height="8" fill="#ffaa0044"/>
+            <rect x="255" y="45" width="8" height="8" fill="#ffaa0066"/>
+            <rect x="275" y="35" width="8" height="8" fill="#ffaa0033"/>
+            <rect x="480" y="45" width="8" height="8" fill="#ffaa0055"/>
+            <rect x="500" y="55" width="8" height="8" fill="#ffaa0044"/>
+          </svg>
+        </div>
+
+        <!-- 연행 장면 (CSS 애니메이션) -->
+        <div id="arrest-scene" style="position:absolute; bottom:28px; left:50%;
+          transform:translateX(-50%); display:flex; align-items:flex-end; gap:0;
+          opacity:0; transition:opacity 1s;">
+
+          <!-- 경찰관1 -->
+          <svg width="52" height="110" viewBox="0 0 52 110" style="margin-right:-4px;">
+            <rect x="18" y="20" width="16" height="16" rx="8" fill="#2255aa"/>
+            <rect x="14" y="36" width="24" height="38" rx="4" fill="#1a44aa"/>
+            <rect x="6"  y="40" width="10" height="28" rx="4" fill="#1a44aa"/>
+            <rect x="36" y="40" width="10" height="28" rx="4" fill="#1a44aa"/>
+            <rect x="16" y="72" width="9" height="38" rx="3" fill="#112288"/>
+            <rect x="27" y="72" width="9" height="38" rx="3" fill="#112288"/>
+            <rect x="14" y="16" width="24" height="6" rx="2" fill="#1a44aa"/>
+          </svg>
+
+          <!-- 보람 (수갑, 고개 숙임) -->
+          <svg width="56" height="110" viewBox="0 0 56 110" id="boram-svg"
+            style="animation: arrestWalk 0.6s ease-in-out infinite alternate;">
+            <defs>
+              <style>
+                @keyframes arrestWalk {
+                  from { transform: translateY(0px) rotate(-1deg); }
+                  to   { transform: translateY(-3px) rotate(1deg); }
+                }
+              </style>
+            </defs>
+            <!-- 머리 (숙임) -->
+            <ellipse cx="28" cy="22" rx="12" ry="13" fill="#c8956c"/>
+            <!-- 코트 -->
+            <rect x="12" y="34" width="32" height="40" rx="4" fill="#2a2a2a"/>
+            <rect x="4"  y="38" width="12" height="26" rx="4" fill="#2a2a2a"/>
+            <rect x="40" y="38" width="12" height="26" rx="4" fill="#2a2a2a"/>
+            <!-- 수갑 -->
+            <rect x="10" y="60" width="36" height="5" rx="2" fill="#aaaaaa"/>
+            <circle cx="14" cy="62" r="4" fill="none" stroke="#aaa" stroke-width="2"/>
+            <circle cx="42" cy="62" r="4" fill="none" stroke="#aaa" stroke-width="2"/>
+            <!-- 다리 -->
+            <rect x="14" y="72" width="11" height="38" rx="3" fill="#1a1a1a"/>
+            <rect x="31" y="72" width="11" height="38" rx="3" fill="#1a1a1a"/>
+            <!-- 머리카락 -->
+            <ellipse cx="28" cy="13" rx="12" ry="7" fill="#1a1a1a"/>
+          </svg>
+
+          <!-- 경찰관2 -->
+          <svg width="52" height="110" viewBox="0 0 52 110" style="margin-left:-4px;">
+            <rect x="18" y="20" width="16" height="16" rx="8" fill="#2255aa"/>
+            <rect x="14" y="36" width="24" height="38" rx="4" fill="#1a44aa"/>
+            <rect x="6"  y="40" width="10" height="28" rx="4" fill="#1a44aa"/>
+            <rect x="36" y="40" width="10" height="28" rx="4" fill="#1a44aa"/>
+            <rect x="16" y="72" width="9" height="38" rx="3" fill="#112288"/>
+            <rect x="27" y="72" width="9" height="38" rx="3" fill="#112288"/>
+            <rect x="14" y="16" width="24" height="6" rx="2" fill="#1a44aa"/>
+          </svg>
+        </div>
+
+        <!-- 경광등 플래시 -->
+        <div id="police-light" style="position:absolute; inset:0; pointer-events:none;
+          opacity:0; transition:opacity 0.15s;"></div>
+
+        <!-- LIVE 배지 -->
+        <div style="position:absolute; top:12px; left:12px; background:#cc0000;
+          padding:3px 8px; font-size:10px; color:#fff; letter-spacing:2px;
+          animation:liveBlink 1s step-end infinite; font-family:'Share Tech Mono',monospace;">
+          ● LIVE
+        </div>
+        <style>@keyframes liveBlink { 50% { opacity:0.3; } }</style>
+
+        <!-- 자막 바 -->
+        <div style="position:absolute; bottom:0; left:0; right:0; background:rgba(0,0,0,0.88);
+          padding:7px 14px;">
+          <div id="news-caption" style="font-size:13px; color:#fff; letter-spacing:0.5px;
+            font-family:'Noto Sans KR', sans-serif; min-height:18px;"></div>
+        </div>
+      </div>
+
+      <!-- 뉴스 자막 띠 (하단 롤링) -->
+      <div style="background:#111; border-top:2px solid #cc0000; padding:5px 0; overflow:hidden;">
+        <div id="ticker-wrap" style="white-space:nowrap; font-size:11px; color:#fff;
+          font-family:'Share Tech Mono',monospace; letter-spacing:1px;
+          animation:tickerRoll 18s linear infinite;">
+          &nbsp;&nbsp;&nbsp;
+          [속보] 최보람 IT기업 본부장, AI 기술 탈취 및 증거 인멸 혐의로 긴급 체포
+          &nbsp;&nbsp;&nbsp;▶&nbsp;&nbsp;&nbsp;
+          피해자 김예림 씨 사건, 경찰청 사이버범죄수사대 수사 착수
+          &nbsp;&nbsp;&nbsp;▶&nbsp;&nbsp;&nbsp;
+          '델파이' 원본 소스코드 변조 의혹... 국가 기반시설 감시 악용 정황
+          &nbsp;&nbsp;&nbsp;▶&nbsp;&nbsp;&nbsp;
+          내부 고발자 익명 제보로 결정적 증거 확보 — 검찰 영장 청구 예정
+          &nbsp;&nbsp;&nbsp;▶&nbsp;&nbsp;&nbsp;
+        </div>
+        <style>
+          @keyframes tickerRoll {
+            from { transform: translateX(100vw); }
+            to   { transform: translateX(-200%); }
+          }
+        </style>
+      </div>
+
+      <!-- 앵커 박스 -->
+      <div style="background:#0d0d0d; padding:12px 16px; border-top:1px solid #222;">
+        <div id="anchor-text" style="font-size:12px; color:#ddd; line-height:1.9;
+          font-family:'Noto Sans KR', sans-serif; min-height:48px;"></div>
+      </div>
+    </div>
+
+    <!-- 클리어 시간 -->
+    <div style="margin-top:18px; font-size:11px; color:var(--text-dim);
+      font-family:'Share Tech Mono',monospace;" id="clear-time-disp"></div>
+  `;
+
+  document.body.appendChild(phase2);
+  requestAnimationFrame(() => { phase2.style.opacity = '1'; });
+
+  // TV 노이즈 캔버스
+  const canvas = document.getElementById('tv-noise');
+  const ctx2 = canvas.getContext('2d');
+  function drawNoise() {
+    const img = ctx2.createImageData(720, 405);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = Math.random() * 255;
+      img.data[i] = img.data[i+1] = img.data[i+2] = v;
+      img.data[i+3] = 18;
+    }
+    ctx2.putImageData(img, 0, 0);
+    requestAnimationFrame(drawNoise);
+  }
+  drawNoise();
+
+  // 현재 시각 업데이트
+  function updateNewsTime() {
+    const now = new Date();
+    document.getElementById('news-time').textContent =
+      now.toLocaleTimeString('ko-KR', { hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false });
+  }
+  updateNewsTime();
+  setInterval(updateNewsTime, 1000);
+
+  // 경광등 플래시
+  let lightOn = false;
+  setInterval(() => {
+    lightOn = !lightOn;
+    const el = document.getElementById('police-light');
+    if (!el) return;
+    el.style.background = lightOn ? 'rgba(0,100,255,0.08)' : 'rgba(255,0,0,0.06)';
+    el.style.opacity = '1';
+    setTimeout(() => { if (el) el.style.opacity = '0'; }, 120);
+  }, 600);
+
+  // 연행 장면 등장
+  setTimeout(() => {
+    const scene = document.getElementById('arrest-scene');
+    if (scene) scene.style.opacity = '1';
+  }, 1000);
+
+  // 자막 순서
+  const captions = [
+    { t: 800,  text: '서울 — 사이버범죄수사대, 현장 도착' },
+    { t: 2800, text: '최보람 본부장 사무실 압수수색 진행 중' },
+    { t: 5000, text: '최보람 본부장, 사무실에서 현행범 체포' },
+    { t: 7500, text: '익명의 내부 제보자 결정적 증거 전달' },
+  ];
+  captions.forEach(({ t, text }) => {
+    setTimeout(() => {
+      const el = document.getElementById('news-caption');
+      if (el) el.textContent = text;
+    }, t);
+  });
+
+  // 앵커 멘트 (타이프라이터)
+  const anchorLines = [
+    { t: 1200, text: '오늘 새벽, 경찰청 사이버범죄수사대는 IT 대기업 본부장 최보람 씨를\nAI 기술 탈취 및 증거 인멸 혐의로 긴급 체포했습니다.' },
+    { t: 6000, text: '피해자 김예림 씨의 서버에서 확보된 비리 장부와 CCTV 조작 기록이\n결정적 증거로 제출된 것으로 알려졌습니다.' },
+  ];
+  anchorLines.forEach(({ t, text }) => {
+    setTimeout(() => {
+      const el = document.getElementById('anchor-text');
+      if (el) { el.textContent = ''; typewrite(el, text, 22); }
+    }, t);
+  });
+
+  // 클리어 시간
+  document.getElementById('clear-time-disp').textContent =
+    `클리어 시간: ${mLeft}:${sLeft} 남음`;
+
+  // 12초 후 3단계 크레딧
+  setTimeout(() => {
+    phase2.style.transition = 'opacity 1.2s';
+    phase2.style.opacity = '0';
+    setTimeout(() => { phase2.remove(); showEndingCredits(); }, 1200);
+  }, 13000);
+}
+
+// ── 단계 3: 크레딧 롤 ─────────────────────────
+function showEndingCredits() {
+  // BGM 재시작 (낮은 볼륨)
+  if (masterGain && audioCtx) {
+    masterGain.gain.value = 0;
+    masterGain.gain.linearRampToValueAtTime(0.22, audioCtx.currentTime + 2);
+    if (!bgmRunning) startBGM();
+  }
+
+  const credits = document.createElement('div');
+  credits.style.cssText = `position:fixed; inset:0; background:var(--bg); z-index:2000;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    opacity:0; transition:opacity 1.2s; overflow:hidden;`;
+
+  credits.innerHTML = `
+    <div id="credits-scroll" style="text-align:center; animation:creditsUp 22s linear forwards;">
+
+      <div style="font-family:'VT323',monospace; font-size:72px; color:var(--green);
+        text-shadow:0 0 30px var(--green); letter-spacing:6px; margin-bottom:8px;">
+        END
+      </div>
+      <div style="font-family:'VT323',monospace; font-size:22px; color:var(--text-dim);
+        letter-spacing:4px; margin-bottom:60px;">
+        PROJECT : 델파이의 망령
+      </div>
+
+      <div style="font-size:13px; color:var(--text-dim); line-height:2.2; margin-bottom:48px;">
+        <div style="color:var(--amber); font-size:11px; letter-spacing:3px; margin-bottom:12px;">EPILOGUE</div>
+        <div style="color:var(--text); max-width:480px; font-size:12px; line-height:2.0; text-align:left;">
+          최보람은 AI 기술 탈취, 증거 인멸, 감시 시스템 구축 혐의로<br>
+          검찰에 송치되었다.<br><br>
+          임선진은 무혐의 처분을 받았다.<br>
+          그는 예림의 서버에 마지막 편지를 남겼다.<br><br>
+          '델파이'의 원본 소스코드는 예림의 이름으로<br>
+          오픈소스로 공개되었다.<br><br>
+          미선은 서버 로그아웃 후, 오랫동안 모니터 앞을 떠나지 않았다.
+        </div>
+      </div>
+
+      <div style="width:320px; height:1px; background:var(--border); margin:0 auto 40px;"></div>
+
+      <div style="font-size:10px; color:var(--text-dim); line-height:2.4; letter-spacing:1px;">
+        <div style="color:var(--green); font-size:11px; letter-spacing:3px; margin-bottom:16px;">STAFF</div>
+        <div>시나리오 아이디어&nbsp;&nbsp;&nbsp;제니</div>
+        <div>스토리 확장&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;토미</div>
+        <div>1막 구성&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;브라이언</div>
+        <div>최종 통합 감독&nbsp;&nbsp;&nbsp;&nbsp;마이클</div>
+        <div style="margin-top:16px; color:var(--text-dim);">게임 구현&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Claude</div>
+      </div>
+
+      <div style="margin-top:60px; font-family:'VT323',monospace; font-size:16px;
+        color:var(--text-dim); letter-spacing:3px;">
+        © PROJECT DELPHI — 뭐든잘하조
+      </div>
+
+      <div style="margin-top:80px;">
+        <button onclick="location.reload()" style="
+          background:transparent; border:1px solid var(--green-dim); color:var(--green);
+          padding:10px 28px; font-family:'Share Tech Mono',monospace; font-size:13px;
+          cursor:pointer; letter-spacing:2px; transition:all 0.2s;"
+          onmouseenter="this.style.borderColor='var(--green)'; this.style.background='rgba(0,255,136,0.08)'"
+          onmouseleave="this.style.borderColor='var(--green-dim)'; this.style.background='transparent'">
+          ↺ 다시 플레이
+        </button>
+      </div>
+    </div>
+
+    <style>
+      @keyframes creditsUp {
+        from { transform: translateY(60px); opacity: 0; }
+        5%   { opacity: 1; }
+        85%  { opacity: 1; }
+        to   { transform: translateY(-80px); opacity: 0.6; }
+      }
+    </style>`;
+
+  document.body.appendChild(credits);
+  requestAnimationFrame(() => { credits.style.opacity = '1'; });
+}
+
+function showBadEndingA() {
+  const overlay = document.getElementById('success-overlay');
+  overlay.querySelector('.success-icon').textContent = '💀';
+  overlay.querySelector('.success-title').style.color = 'var(--red)';
+  overlay.querySelector('.success-title').style.textShadow = '0 0 20px var(--red)';
+  overlay.querySelector('.success-title').textContent = '배드 엔딩 A';
+  overlay.querySelector('.success-msg').textContent = '모든 증거가 소멸했습니다. 예림의 진실은 영원히 묻혔습니다.';
+  overlay.querySelector('.voice-log').style.display = 'none';
+  overlay.querySelector('.reward-tag').parentNode.innerHTML = `
+    <div style="text-align:center; padding:16px 0; color:var(--red);">
+      <div style="font-family:'VT323',monospace; font-size:18px; letter-spacing:2px; margin-bottom:8px;">"당신도 속았군요."</div>
+      <div style="font-size:11px; color:#ff335588; line-height:1.8;">
+        선진은 범인이 아니었습니다.<br>
+        보람의 가스라이팅에 속아 잘못된 선택을 했습니다.
+      </div>
+    </div>`;
+  overlay.querySelector('#timer-remain-show').textContent = '';
+  overlay.querySelector('button').style.borderColor = 'var(--red)';
+  overlay.querySelector('button').style.color = 'var(--red)';
+  overlay.querySelector('button').textContent = '🔄 다시 도전';
+  overlay.querySelector('button').onclick = () => location.reload();
+  overlay.classList.add('show');
+}
+function openWindow(id) {
+  const w = document.getElementById(id);
+  w.style.display = 'flex';
+  bringToFront(id);
+  sfxOpen();
+  if (id === 'mail-window') {
+    setStep('s1', 'done');
+    setProgress(25);
+  }
+}
+
+function closeWindow(id) {
+  document.getElementById(id).style.display = 'none';
+}
+
+function bringToFront(id) {
+  document.querySelectorAll('.window').forEach(w => w.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// Drag
+let dragState = null;
+
+function dragStart(e, id) {
+  const w = document.getElementById(id);
+  bringToFront(id);
+  dragState = {
+    id,
+    startX: e.clientX - w.offsetLeft,
+    startY: e.clientY - w.offsetTop
+  };
+  document.onmousemove = dragMove;
+  document.onmouseup = dragEnd;
+}
+
+function dragMove(e) {
+  if (!dragState) return;
+  const w = document.getElementById(dragState.id);
+  w.style.left = (e.clientX - dragState.startX) + 'px';
+  w.style.top = (e.clientY - dragState.startY) + 'px';
+}
+
+function dragEnd() { dragState = null; document.onmousemove = null; document.onmouseup = null; }
+
+// ─────────────────────────────────────────────
+// UI HELPERS
+// ─────────────────────────────────────────────
+function showNotif(msg, type, dur) {
+  const container = document.getElementById('notifications');
+  const div = document.createElement('div');
+  div.className = `notif ${type || ''}`;
+  div.textContent = msg;
+  container.appendChild(div);
+  setTimeout(() => {
+    div.style.transition = 'opacity 0.4s';
+    div.style.opacity = '0';
+    setTimeout(() => div.remove(), 400);
+  }, dur || 4000);
+}
+
+function setStep(id, status) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.className = `step-item ${status}`;
+  const check = el.querySelector('.step-check');
+  if (status === 'done') check.textContent = '✓';
+  else if (status === 'active') check.textContent = '▶';
+  state.stepsDone.add(id);
+}
+
+function setProgress(pct) {
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-pct').textContent = pct + '%';
+}
+
+function logStep(n) {
+  if (n === 1) setStep('s1', 'done');
+}
+</script>
+</body>
+</html>
